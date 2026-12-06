@@ -23,7 +23,79 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "creators": {
+            "activity_logs": {
+                  Row: {
+                    "created_at": string,"from_status": Database["public"]['Enums']["library_status"] | null,"id": string,"progress": number | null,"to_status": Database["public"]['Enums']["library_status"] | null,"type": Database["public"]['Enums']["activity_type"],"user_id": string,"work_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"from_status"?: Database["public"]['Enums']["library_status"] | null,"id"?: string,"progress"?: number | null,"to_status"?: Database["public"]['Enums']["library_status"] | null,"type": Database["public"]['Enums']["activity_type"],"user_id": string,"work_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"from_status"?: Database["public"]['Enums']["library_status"] | null,"id"?: string,"progress"?: number | null,"to_status"?: Database["public"]['Enums']["library_status"] | null,"type"?: Database["public"]['Enums']["activity_type"],"user_id"?: string,"work_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "activity_logs_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "activity_logs_work_id_fkey"
+      columns: ["work_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"categories": {
+                  Row: {
+                    "code": string,"is_active": boolean,"name": string,"name_en": string,"progress_unit": string | null,"sort_order": number,"status_labels": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"is_active"?: boolean,"name": string,"name_en": string,"progress_unit"?: string | null,"sort_order"?: number,"status_labels"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "code"?: string,"is_active"?: boolean,"name"?: string,"name_en"?: string,"progress_unit"?: string | null,"sort_order"?: number,"status_labels"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"comments": {
+                  Row: {
+                    "body": string,"created_at": string,"id": string,"parent_id": string | null,"review_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"id"?: string,"parent_id"?: string | null,"review_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"id"?: string,"parent_id"?: string | null,"review_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comments_parent_id_fkey"
+      columns: ["parent_id"]
+isOneToOne: false
+      referencedRelation: "comments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"creators": {
                   Row: {
                     "created_at": string,"id": string,"name": string
                   }
@@ -36,6 +108,32 @@ export type Database = {
                   }
                   Relationships: [
                     
+                  ]
+                },"favorites": {
+                  Row: {
+                    "created_at": string,"user_id": string,"work_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"user_id": string,"work_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"user_id"?: string,"work_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "favorites_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "favorites_work_id_fkey"
+      columns: ["work_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"follows": {
                   Row: {
@@ -63,62 +161,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"library_entries": {
+                },"genres": {
                   Row: {
-                    "created_at": string,"finished_on": string | null,"is_favorite": boolean,"note": string | null,"progress": number | null,"started_on": string | null,"status": Database["public"]['Enums']["library_status"],"updated_at": string,"user_id": string,"work_id": string
+                    "created_at": string,"id": string,"name": string,"slug": string,"sort_order": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"finished_on"?: string | null,"is_favorite"?: boolean,"note"?: string | null,"progress"?: number | null,"started_on"?: string | null,"status"?: Database["public"]['Enums']["library_status"],"updated_at"?: string,"user_id": string,"work_id": string
+                    "created_at"?: string,"id"?: string,"name": string,"slug": string,"sort_order"?: number
                   }
                   Update: {
-                    "created_at"?: string,"finished_on"?: string | null,"is_favorite"?: boolean,"note"?: string | null,"progress"?: number | null,"started_on"?: string | null,"status"?: Database["public"]['Enums']["library_status"],"updated_at"?: string,"user_id"?: string,"work_id"?: string
+                    "created_at"?: string,"id"?: string,"name"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"library_items": {
+                  Row: {
+                    "completed_at": string | null,"consumption_count": number,"created_at": string,"id": string,"personal_note": string | null,"progress_current": number | null,"progress_detail": NonNullable<Json>,"progress_percent": number | null,"progress_total": number | null,"started_at": string | null,"status": Database["public"]['Enums']["library_status"],"updated_at": string,"user_id": string,"work_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "completed_at"?: string | null,"consumption_count"?: number,"created_at"?: string,"id"?: string,"personal_note"?: string | null,"progress_current"?: number | null,"progress_detail"?: NonNullable<Json>,"progress_percent"?: number | null,"progress_total"?: number | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["library_status"],"updated_at"?: string,"user_id": string,"work_id": string
+                  }
+                  Update: {
+                    "completed_at"?: string | null,"consumption_count"?: number,"created_at"?: string,"id"?: string,"personal_note"?: string | null,"progress_current"?: number | null,"progress_detail"?: NonNullable<Json>,"progress_percent"?: number | null,"progress_total"?: number | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["library_status"],"updated_at"?: string,"user_id"?: string,"work_id"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "library_entries_user_id_fkey"
+      foreignKeyName: "library_items_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "library_entries_work_id_fkey"
+      foreignKeyName: "library_items_work_id_fkey"
       columns: ["work_id"]
 isOneToOne: false
       referencedRelation: "works"
       referencedColumns: ["id"]
-    },{
-      foreignKeyName: "library_entries_work_id_fkey"
-      columns: ["work_id"]
-isOneToOne: false
-      referencedRelation: "works_with_stats"
-      referencedColumns: ["id"]
     }
-                  ]
-                },"media_types": {
-                  Row: {
-                    "code": string,"is_active": boolean,"name": string,"name_en": string,"progress_unit": string | null,"sort_order": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "code": string,"is_active"?: boolean,"name": string,"name_en": string,"progress_unit"?: string | null,"sort_order"?: number
-                  }
-                  Update: {
-                    "code"?: string,"is_active"?: boolean,"name"?: string,"name_en"?: string,"progress_unit"?: string | null,"sort_order"?: number
-                  }
-                  Relationships: [
-                    
                   ]
                 },"notifications": {
                   Row: {
-                    "actor_id": string,"comment_id": string | null,"created_at": string,"id": string,"is_read": boolean,"recipient_id": string,"review_id": string | null,"type": Database["public"]['Enums']["notification_type"]
+                    "actor_id": string | null,"body": string | null,"comment_id": string | null,"created_at": string,"id": string,"link": string | null,"read_at": string | null,"review_id": string | null,"target_id": string | null,"title": string | null,"type": Database["public"]['Enums']["notification_type"],"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id": string,"comment_id"?: string | null,"created_at"?: string,"id"?: string,"is_read"?: boolean,"recipient_id": string,"review_id"?: string | null,"type": Database["public"]['Enums']["notification_type"]
+                    "actor_id"?: string | null,"body"?: string | null,"comment_id"?: string | null,"created_at"?: string,"id"?: string,"link"?: string | null,"read_at"?: string | null,"review_id"?: string | null,"target_id"?: string | null,"title"?: string | null,"type": Database["public"]['Enums']["notification_type"],"user_id": string
                   }
                   Update: {
-                    "actor_id"?: string,"comment_id"?: string | null,"created_at"?: string,"id"?: string,"is_read"?: boolean,"recipient_id"?: string,"review_id"?: string | null,"type"?: Database["public"]['Enums']["notification_type"]
+                    "actor_id"?: string | null,"body"?: string | null,"comment_id"?: string | null,"created_at"?: string,"id"?: string,"link"?: string | null,"read_at"?: string | null,"review_id"?: string | null,"target_id"?: string | null,"title"?: string | null,"type"?: Database["public"]['Enums']["notification_type"],"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -131,13 +223,7 @@ isOneToOne: false
       foreignKeyName: "notifications_comment_id_fkey"
       columns: ["comment_id"]
 isOneToOne: false
-      referencedRelation: "review_comments"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "notifications_recipient_id_fkey"
-      columns: ["recipient_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
+      referencedRelation: "comments"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "notifications_review_id_fkey"
@@ -145,42 +231,108 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "reviews"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
     }
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"bio": string | null,"created_at": string,"display_name": string,"id": string,"is_library_public": boolean,"role": Database["public"]['Enums']["user_role"],"updated_at": string,"username": string,"website": string | null
+                    "avatar_url": string | null,"bio": string | null,"created_at": string,"display_name": string,"id": string,"is_public": boolean,"role": Database["public"]['Enums']["user_role"],"suspended_at": string | null,"suspended_reason": string | null,"updated_at": string,"username": string,"website": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name": string,"id": string,"is_library_public"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string,"username": string,"website"?: string | null
+                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name": string,"id": string,"is_public"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"suspended_at"?: string | null,"suspended_reason"?: string | null,"updated_at"?: string,"username": string,"website"?: string | null
                   }
                   Update: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name"?: string,"id"?: string,"is_library_public"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"updated_at"?: string,"username"?: string,"website"?: string | null
+                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name"?: string,"id"?: string,"is_public"?: boolean,"role"?: Database["public"]['Enums']["user_role"],"suspended_at"?: string | null,"suspended_reason"?: string | null,"updated_at"?: string,"username"?: string,"website"?: string | null
                   }
                   Relationships: [
                     
                   ]
-                },"review_comments": {
+                },"ranking_settings": {
                   Row: {
-                    "body": string,"created_at": string,"id": string,"review_id": string,"updated_at": string,"user_id": string
+                    "bayes_weight": number,"high_rated_min_reviews": number,"id": number,"min_reviews": number,"new_release_days": number,"trending_days": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"id"?: string,"review_id": string,"updated_at"?: string,"user_id": string
+                    "bayes_weight"?: number,"high_rated_min_reviews"?: number,"id"?: number,"min_reviews"?: number,"new_release_days"?: number,"trending_days"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"id"?: string,"review_id"?: string,"updated_at"?: string,"user_id"?: string
+                    "bayes_weight"?: number,"high_rated_min_reviews"?: number,"id"?: number,"min_reviews"?: number,"new_release_days"?: number,"trending_days"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {
-      foreignKeyName: "review_comments_review_id_fkey"
+      foreignKeyName: "ranking_settings_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reports": {
+                  Row: {
+                    "created_at": string,"details": string | null,"id": string,"reason": string,"reporter_id": string,"resolution_note": string | null,"resolved_at": string | null,"resolved_by": string | null,"status": Database["public"]['Enums']["report_status"],"target_id": string,"target_type": Database["public"]['Enums']["report_target"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"details"?: string | null,"id"?: string,"reason": string,"reporter_id": string,"resolution_note"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"target_id": string,"target_type": Database["public"]['Enums']["report_target"]
+                  }
+                  Update: {
+                    "created_at"?: string,"details"?: string | null,"id"?: string,"reason"?: string,"reporter_id"?: string,"resolution_note"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"target_id"?: string,"target_type"?: Database["public"]['Enums']["report_target"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reports_reporter_id_fkey"
+      columns: ["reporter_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_resolved_by_fkey"
+      columns: ["resolved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"review_aspects": {
+                  Row: {
+                    "code": string,"name": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"name": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "code"?: string,"name"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"review_images": {
+                  Row: {
+                    "alt": string | null,"created_at": string,"id": string,"review_id": string,"sort_order": number,"storage_path": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "alt"?: string | null,"created_at"?: string,"id"?: string,"review_id": string,"sort_order"?: number,"storage_path": string,"user_id": string
+                  }
+                  Update: {
+                    "alt"?: string | null,"created_at"?: string,"id"?: string,"review_id"?: string,"sort_order"?: number,"storage_path"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_images_review_id_fkey"
       columns: ["review_id"]
 isOneToOne: false
       referencedRelation: "reviews"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "review_comments_user_id_fkey"
+      foreignKeyName: "review_images_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -213,16 +365,94 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"reviews": {
+                },"review_revisions": {
                   Row: {
-                    "body": string,"created_at": string,"has_spoilers": boolean,"id": string,"rating": number,"title": string | null,"updated_at": string,"user_id": string,"work_id": string
+                    "body": string,"created_at": string,"id": string,"is_spoiler": boolean,"overall_score": number | null,"review_id": string,"scores": NonNullable<Json>,"status": Database["public"]['Enums']["review_status"],"title": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"created_at"?: string,"has_spoilers"?: boolean,"id"?: string,"rating": number,"title"?: string | null,"updated_at"?: string,"user_id": string,"work_id": string
+                    "body": string,"created_at"?: string,"id"?: string,"is_spoiler": boolean,"overall_score"?: number | null,"review_id": string,"scores"?: NonNullable<Json>,"status": Database["public"]['Enums']["review_status"],"title"?: string | null,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"has_spoilers"?: boolean,"id"?: string,"rating"?: number,"title"?: string | null,"updated_at"?: string,"user_id"?: string,"work_id"?: string
+                    "body"?: string,"created_at"?: string,"id"?: string,"is_spoiler"?: boolean,"overall_score"?: number | null,"review_id"?: string,"scores"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["review_status"],"title"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_revisions_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "review_revisions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"review_scores": {
+                  Row: {
+                    "aspect": string,"review_id": string,"score": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aspect": string,"review_id": string,"score": number
+                  }
+                  Update: {
+                    "aspect"?: string,"review_id"?: string,"score"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_scores_aspect_fkey"
+      columns: ["aspect"]
+isOneToOne: false
+      referencedRelation: "review_aspects"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "review_scores_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"review_tags": {
+                  Row: {
+                    "review_id": string,"tag_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "review_id": string,"tag_id": string
+                  }
+                  Update: {
+                    "review_id"?: string,"tag_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_tags_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "review_tags_tag_id_fkey"
+      columns: ["tag_id"]
+isOneToOne: false
+      referencedRelation: "tags"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reviews": {
+                  Row: {
+                    "body": string,"comment_count": number,"created_at": string,"id": string,"is_spoiler": boolean,"like_count": number,"overall_score": number | null,"published_at": string | null,"status": Database["public"]['Enums']["review_status"],"title": string | null,"updated_at": string,"user_id": string,"work_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string,"comment_count"?: number,"created_at"?: string,"id"?: string,"is_spoiler"?: boolean,"like_count"?: number,"overall_score"?: number | null,"published_at"?: string | null,"status"?: Database["public"]['Enums']["review_status"],"title"?: string | null,"updated_at"?: string,"user_id": string,"work_id": string
+                  }
+                  Update: {
+                    "body"?: string,"comment_count"?: number,"created_at"?: string,"id"?: string,"is_spoiler"?: boolean,"like_count"?: number,"overall_score"?: number | null,"published_at"?: string | null,"status"?: Database["public"]['Enums']["review_status"],"title"?: string | null,"updated_at"?: string,"user_id"?: string,"work_id"?: string
                   }
                   Relationships: [
                     {
@@ -237,27 +467,73 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "works"
       referencedColumns: ["id"]
-    },{
-      foreignKeyName: "reviews_work_id_fkey"
-      columns: ["work_id"]
-isOneToOne: false
-      referencedRelation: "works_with_stats"
-      referencedColumns: ["id"]
     }
                   ]
                 },"tags": {
                   Row: {
-                    "created_at": string,"id": string,"name": string
+                    "created_at": string,"id": string,"name": string,"slug": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string
+                    "created_at"?: string,"id"?: string,"name": string,"slug": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string
+                    "created_at"?: string,"id"?: string,"name"?: string,"slug"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"user_blocks": {
+                  Row: {
+                    "blocked_id": string,"blocker_id": string,"created_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blocked_id": string,"blocker_id": string,"created_at"?: string
+                  }
+                  Update: {
+                    "blocked_id"?: string,"blocker_id"?: string,"created_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_blocks_blocked_id_fkey"
+      columns: ["blocked_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_blocks_blocker_id_fkey"
+      columns: ["blocker_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"user_mutes": {
+                  Row: {
+                    "created_at": string,"muted_id": string,"muter_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"muted_id": string,"muter_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"muted_id"?: string,"muter_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_mutes_muted_id_fkey"
+      columns: ["muted_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_mutes_muter_id_fkey"
+      columns: ["muter_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"work_creators": {
                   Row: {
@@ -283,24 +559,44 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "works"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"work_genres": {
+                  Row: {
+                    "genre_id": string,"work_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "genre_id": string,"work_id": string
+                  }
+                  Update: {
+                    "genre_id"?: string,"work_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_genres_genre_id_fkey"
+      columns: ["genre_id"]
+isOneToOne: false
+      referencedRelation: "genres"
+      referencedColumns: ["id"]
     },{
-      foreignKeyName: "work_creators_work_id_fkey"
+      foreignKeyName: "work_genres_work_id_fkey"
       columns: ["work_id"]
 isOneToOne: false
-      referencedRelation: "works_with_stats"
+      referencedRelation: "works"
       referencedColumns: ["id"]
     }
                   ]
                 },"work_stats": {
                   Row: {
-                    "favorite_count": number,"library_count": number,"rating_avg": number | null,"rating_sum": number,"review_count": number,"updated_at": string,"work_id": string
+                    "completed_count": number,"favorite_count": number,"library_count": number,"review_count": number,"score_avg": number | null,"score_sum": number,"updated_at": string,"work_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "favorite_count"?: number,"library_count"?: number,"rating_avg"?: number | null,"rating_sum"?: number,"review_count"?: number,"updated_at"?: string,"work_id": string
+                    "completed_count"?: number,"favorite_count"?: number,"library_count"?: number,"review_count"?: number,"score_avg"?: number | null,"score_sum"?: number,"updated_at"?: string,"work_id": string
                   }
                   Update: {
-                    "favorite_count"?: number,"library_count"?: number,"rating_avg"?: number | null,"rating_sum"?: number,"review_count"?: number,"updated_at"?: string,"work_id"?: string
+                    "completed_count"?: number,"favorite_count"?: number,"library_count"?: number,"review_count"?: number,"score_avg"?: number | null,"score_sum"?: number,"updated_at"?: string,"work_id"?: string
                   }
                   Relationships: [
                     {
@@ -308,12 +604,6 @@ isOneToOne: false
       columns: ["work_id"]
 isOneToOne: true
       referencedRelation: "works"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "work_stats_work_id_fkey"
-      columns: ["work_id"]
-isOneToOne: true
-      referencedRelation: "works_with_stats"
       referencedColumns: ["id"]
     }
                   ]
@@ -341,89 +631,128 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "works"
       referencedColumns: ["id"]
-    },{
-      foreignKeyName: "work_tags_work_id_fkey"
-      columns: ["work_id"]
-isOneToOne: false
-      referencedRelation: "works_with_stats"
-      referencedColumns: ["id"]
     }
                   ]
                 },"works": {
                   Row: {
-                    "aliases": (string)[],"cover_url": string | null,"created_at": string,"created_by": string | null,"details": NonNullable<Json>,"external_ids": NonNullable<Json>,"id": string,"media_type": string,"release_date": string | null,"search_text": string,"status": Database["public"]['Enums']["work_status"],"synopsis": string | null,"title": string,"updated_at": string
+                    "aliases": (string)[],"category": string,"cover_image_url": string | null,"created_at": string,"created_by": string | null,"description": string | null,"external_data": Json | null,"external_id": string | null,"external_source": string | null,"external_url": string | null,"id": string,"imported_at": string | null,"is_sample": boolean,"metadata": NonNullable<Json>,"original_title": string | null,"release_date": string | null,"search_text": string,"status": Database["public"]['Enums']["work_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "aliases"?: (string)[],"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"details"?: NonNullable<Json>,"external_ids"?: NonNullable<Json>,"id"?: string,"media_type": string,"release_date"?: string | null,"search_text"?: string,"status"?: Database["public"]['Enums']["work_status"],"synopsis"?: string | null,"title": string,"updated_at"?: string
+                    "aliases"?: (string)[],"category": string,"cover_image_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"external_data"?: Json | null,"external_id"?: string | null,"external_source"?: string | null,"external_url"?: string | null,"id"?: string,"imported_at"?: string | null,"is_sample"?: boolean,"metadata"?: NonNullable<Json>,"original_title"?: string | null,"release_date"?: string | null,"search_text"?: string,"status"?: Database["public"]['Enums']["work_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "aliases"?: (string)[],"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"details"?: NonNullable<Json>,"external_ids"?: NonNullable<Json>,"id"?: string,"media_type"?: string,"release_date"?: string | null,"search_text"?: string,"status"?: Database["public"]['Enums']["work_status"],"synopsis"?: string | null,"title"?: string,"updated_at"?: string
+                    "aliases"?: (string)[],"category"?: string,"cover_image_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"external_data"?: Json | null,"external_id"?: string | null,"external_source"?: string | null,"external_url"?: string | null,"id"?: string,"imported_at"?: string | null,"is_sample"?: boolean,"metadata"?: NonNullable<Json>,"original_title"?: string | null,"release_date"?: string | null,"search_text"?: string,"status"?: Database["public"]['Enums']["work_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "works_category_fkey"
+      columns: ["category"]
+isOneToOne: false
+      referencedRelation: "categories"
+      referencedColumns: ["code"]
+    },{
       foreignKeyName: "works_created_by_fkey"
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
-    },{
-      foreignKeyName: "works_media_type_fkey"
-      columns: ["media_type"]
-isOneToOne: false
-      referencedRelation: "media_types"
-      referencedColumns: ["code"]
     }
                   ]
                 }
           }
           Views: {
-            "works_with_stats": {
-                  Row: {
-                    "aliases": (string)[],"cover_url": string | null,"created_at": string,"created_by": string | null,"details": NonNullable<Json>,"external_ids": NonNullable<Json>,"favorite_count": number | null,"id": string,"library_count": number | null,"media_type": string,"rating_avg": number | null,"release_date": string | null,"review_count": number | null,"search_text": string,"status": Database["public"]['Enums']["work_status"],"synopsis": string | null,"title": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Relationships: [
-                    {
-      foreignKeyName: "works_created_by_fkey"
-      columns: ["created_by"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "works_media_type_fkey"
-      columns: ["media_type"]
-isOneToOne: false
-      referencedRelation: "media_types"
-      referencedColumns: ["code"]
-    }
-                  ]
-                }
+            [_ in never]: never
           }
           Functions: {
-            "can_edit_work":
+            "admin_list_reports":
+{ Args: { "p_limit"?: number,"p_status"?: Database["public"]['Enums']["report_status"] }; Returns: {
+              "created_at": string,"details": string,"id": string,"reason": string,"reporter_username": string,"status": Database["public"]['Enums']["report_status"],"target_id": string,"target_link": string,"target_owner_id": string,"target_preview": string,"target_type": Database["public"]['Enums']["report_target"]
+            }[]
+                           },
+"admin_list_users":
+{ Args: { "p_limit"?: number,"p_offset"?: number,"p_q"?: string }; Returns: {
+              "created_at": string,"display_name": string,"email": string,"id": string,"last_sign_in_at": string,"report_count": number,"review_count": number,"role": Database["public"]['Enums']["user_role"],"suspended_at": string,"suspended_reason": string,"total_count": number,"username": string
+            }[]
+                           },
+"admin_set_suspension":
+{ Args: { "p_reason"?: string,"p_suspend": boolean,"p_user": string }; Returns: undefined
+                           },
+"admin_usage_stats":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"broadcast_announcement":
+{ Args: { "p_body": string,"p_link"?: string,"p_title": string }; Returns: number
+                           },
+"can_edit_work":
 { Args: { "p_work_id": string }; Returns: boolean
                            },
-"get_popular_tags":
-{ Args: { "p_limit"?: number }; Returns: {
-              "id": string,"name": string,"work_count": number
+"can_view_review":
+{ Args: { "p_review_id": string }; Returns: boolean
+                           },
+"can_view_user_content":
+{ Args: { "p_owner": string }; Returns: boolean
+                           },
+"create_notification":
+{ Args: { "p_actor": string,"p_comment"?: string,"p_review"?: string,"p_type": Database["public"]['Enums']["notification_type"],"p_user": string }; Returns: undefined
+                           },
+"enforce_rate_limit":
+{ Args: { "p_limit": number,"p_table": string,"p_user_column": string,"p_window": string }; Returns: undefined
+                           },
+"ensure_tag":
+{ Args: { "p_name": string }; Returns: string
+                           },
+"find_similar_works":
+{ Args: { "p_category"?: string,"p_limit"?: number,"p_title": string }; Returns: {
+              "category": string,"id": string,"release_date": string,"similarity": number,"title": string
+            }[]
+                           },
+"get_community_stats":
+{ Args: { "p_from"?: string }; Returns: Json
+                           },
+"get_profile_counts":
+{ Args: { "p_id": string }; Returns: {
+              "avg_score": number,"completed": number,"followers": number,"following": number,"library": number,"reviews": number
+            }[]
+                           },
+"get_profile_details":
+{ Args: { "p_id": string }; Returns: {
+              "bio": string,"can_view": boolean,"suspended_reason": string,"website": string
             }[]
                            },
 "get_rankings":
-{ Args: { "p_limit"?: number,"p_media_type"?: string,"p_min_reviews"?: number,"p_since"?: string,"p_sort"?: string }; Returns: {
-              "avg_rating": number,"review_count": number,"score": number,"work_id": string
-            }[]
-                           },
-"get_rating_distribution":
-{ Args: { "p_work_id": string }; Returns: {
-              "count": number,"rating": number
+{ Args: { "p_category"?: string,"p_kind"?: string,"p_limit"?: number,"p_offset"?: number,"p_period"?: string,"p_year"?: number }; Returns: {
+              "activity": number,"avg_score": number,"category": string,"cover_image_url": string,"is_sample": boolean,"previous_activity": number,"rank": number,"release_date": string,"review_count": number,"title": string,"weighted_score": number,"work_id": string
             }[]
                            },
 "get_user_stats":
-{ Args: { "p_user_id": string }; Returns: Json
+{ Args: { "p_from"?: string,"p_user": string }; Returns: Json
+                           },
+"get_user_year_summary":
+{ Args: { "p_user": string,"p_year": number }; Returns: Json
+                           },
+"is_active_user":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_blocked_between":
+{ Args: { "p_a": string,"p_b": string }; Returns: boolean
+                           },
+"jst_date":
+{ Args: { "p_ts": string }; Returns: string
+                           },
+"jst_year_range":
+{ Args: { "p_year": number }; Returns: Record<string, unknown>
+                           },
+"my_library_notes":
+{ Args: { "p_work_ids"?: (string)[] }; Returns: {
+              "personal_note": string,"work_id": string
+            }[]
+                           },
+"period_range":
+{ Args: { "p_period": string,"p_year"?: number }; Returns: Record<string, unknown>
                            },
 "refresh_work_search_text":
 { Args: { "p_work_id": string }; Returns: undefined
@@ -431,12 +760,26 @@ isOneToOne: false
 "refresh_work_stats":
 { Args: { "p_work_id": string }; Returns: undefined
                            },
+"save_review":
+{ Args: { "p_review": Json,"p_scores"?: Json,"p_tags"?: (string)[],"p_work_id": string }; Returns: string
+                           },
 "save_work":
-{ Args: { "p_creators"?: Json,"p_tags"?: (string)[],"p_work": Json,"p_work_id": string }; Returns: string
+{ Args: { "p_creators"?: Json,"p_external"?: Json,"p_genre_ids"?: (string)[],"p_tags"?: (string)[],"p_work": Json,"p_work_id": string }; Returns: string
+                           },
+"search_works":
+{ Args: { "p_category"?: string,"p_creator"?: string,"p_genre"?: string,"p_limit"?: number,"p_offset"?: number,"p_q"?: string,"p_sort"?: string,"p_tag"?: string,"p_year"?: number }; Returns: {
+              "category": string,"cover_image_url": string,"id": string,"is_sample": boolean,"library_count": number,"original_title": string,"release_date": string,"review_count": number,"score_avg": number,"title": string,"total_count": number
+            }[]
+                           },
+"set_work_external":
+{ Args: { "p_external": Json,"p_work_id": string }; Returns: undefined
+                           },
+"tag_slug":
+{ Args: { "p_name": string }; Returns: string
                            }
           }
           Enums: {
-            "library_status": "planned"|"in_progress"|"completed"|"on_hold"|"dropped","notification_type": "follow"|"review_like"|"review_comment","user_role": "user"|"admin","work_status": "completed"|"ongoing"|"unknown"
+            "activity_type": "added"|"started"|"progress"|"completed"|"on_hold"|"replanned"|"dropped"|"note","library_status": "planned"|"in_progress"|"completed"|"on_hold"|"replanned"|"dropped","notification_type": "follow"|"review_like"|"review_comment"|"comment_reply"|"system","report_status": "open"|"resolved"|"dismissed","report_target": "review"|"comment"|"user"|"work","review_status": "draft"|"published"|"private","user_role": "user"|"admin","work_status": "completed"|"ongoing"|"unknown"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -556,7 +899,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "library_status": ["planned", "in_progress", "completed", "on_hold", "dropped"],"notification_type": ["follow", "review_like", "review_comment"],"user_role": ["user", "admin"],"work_status": ["completed", "ongoing", "unknown"]
+            "activity_type": ["added", "started", "progress", "completed", "on_hold", "replanned", "dropped", "note"],"library_status": ["planned", "in_progress", "completed", "on_hold", "replanned", "dropped"],"notification_type": ["follow", "review_like", "review_comment", "comment_reply", "system"],"report_status": ["open", "resolved", "dismissed"],"report_target": ["review", "comment", "user", "work"],"review_status": ["draft", "published", "private"],"user_role": ["user", "admin"],"work_status": ["completed", "ongoing", "unknown"]
           }
         }
 } as const

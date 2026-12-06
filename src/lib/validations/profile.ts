@@ -16,6 +16,6 @@ export const profileFormSchema = z.object({
     .max(200)
     .refine((v) => v === "" || /^https?:\/\/\S+$/.test(v), "http(s) から始まる URL を入力してください"),
   avatar_url: z.string().trim().max(1000),
-  is_library_public: z.boolean(),
+  is_public: z.boolean(),
 });
 export type ProfileFormValues = z.infer<typeof profileFormSchema>;

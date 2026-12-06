@@ -24,7 +24,7 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
-export function Sidebar({ username }: { username: string | null }) {
+export function Sidebar({ username, isAdmin = false }: { username: string | null; isAdmin?: boolean }) {
   const pathname = usePathname();
   const profilePath = username ? `/users/${username}` : null;
 
@@ -38,7 +38,7 @@ export function Sidebar({ username }: { username: string | null }) {
         </div>
         <div className="grid gap-1">
           <p className="px-3 pb-1 text-xs font-medium tracking-wider text-muted-foreground/70 uppercase">マイページ</p>
-          {PERSONAL_NAV.map((item) => (
+          {PERSONAL_NAV.filter((item) => !item.adminOnly || isAdmin).map((item) => (
             <NavLink key={item.href} item={item} active={isActivePath(pathname, item.href, profilePath)} />
           ))}
         </div>

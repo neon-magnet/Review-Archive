@@ -14,23 +14,86 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LIBRARY_STATUSES, LIBRARY_STATUS_LABELS, type LibraryStatus } from "@/lib/constants";
-import type { LibraryEntry } from "@/lib/data/types";
+import { LIBRARY_STATUSES, libraryStatusLabel, type CategoryInfo, type LibraryStatus } from "@/lib/constants";
+import type { LibraryItem } from "@/lib/data/types";
 import { setLibraryStatus, toggleFavorite } from "@/app/actions/library";
 import { LibraryEditDialog } from "./library-edit-dialog";
+
+/** ステータスのドロップダウン。選択すると即座に DB に保存する */
+export function LibraryStatusMenu({
+  workId,
+  category,
+  categories,
+  status,
+  compact,
+}: {
+  workId: string;
+  category: string;
+  categories?: CategoryInfo[];
+  status: LibraryStatus | null;
+  compact?: boolean;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const setStatus = (next: LibraryStatus) =>
+    startTransition(async () => {
+      const res = await setLibraryStatus(workId, next);
+      if (!res.ok) toast.error(res.error);
+      else {
+        toast.success(`「${libraryStatusLabel(next, category, categories)}」に設定しました`);
+        router.refresh();
+      }
+    });
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          className={cn("justify-between", compact ? "h-8 w-full text-xs" : "flex-1")}
+          size={compact ? "sm" : "default"}
+          variant={status ? "secondary" : "default"}
+          disabled={pending}
+          aria-label={status ? `ステータス: ${libraryStatusLabel(status, category, categories)}（変更）` : "ライブラリに追加"}
+        >
+          <span className="flex items-center gap-2 truncate">
+            {status ? <Check /> : <BookmarkPlus />}
+            {status ? libraryStatusLabel(status, category, categories) : "ライブラリに追加"}
+          </span>
+          <ChevronDown className="opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-(--radix-dropdown-menu-trigger-width)">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">ステータス</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {LIBRARY_STATUSES.map((s) => (
+          <DropdownMenuItem key={s} onSelect={() => setStatus(s)}>
+            <Check className={cn(status === s ? "opacity-100" : "opacity-0")} />
+            {libraryStatusLabel(s, category, categories)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /** 作品詳細ページのライブラリ操作（ステータス変更・お気に入り・詳細編集） */
 export function LibraryControl({
   workId,
   workTitle,
-  entry,
-  progressUnit,
+  category,
+  categories,
+  item,
+  isFavorite,
+  note,
   isLoggedIn,
 }: {
   workId: string;
   workTitle: string;
-  entry: LibraryEntry | null;
-  progressUnit: string | null;
+  category: string;
+  categories: CategoryInfo[];
+  item: LibraryItem | null;
+  isFavorite: boolean;
+  note: string | null;
   isLoggedIn: boolean;
 }) {
   const router = useRouter();
@@ -45,63 +108,36 @@ export function LibraryControl({
     );
   }
 
-  const setStatus = (status: LibraryStatus) =>
-    startTransition(async () => {
-      const res = await setLibraryStatus(workId, status);
-      if (!res.ok) toast.error(res.error);
-      else {
-        toast.success(`「${LIBRARY_STATUS_LABELS[status]}」に設定しました`);
-        router.refresh();
-      }
-    });
-
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" data-testid="library-control">
       <div className="flex gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button className="flex-1 justify-between" variant={entry ? "secondary" : "default"} disabled={pending}>
-              <span className="flex items-center gap-2">
-                {entry ? <Check /> : <BookmarkPlus />}
-                {entry ? LIBRARY_STATUS_LABELS[entry.status] : "ライブラリに追加"}
-              </span>
-              <ChevronDown className="opacity-60" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
-            <DropdownMenuLabel className="text-xs text-muted-foreground">ステータス</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {LIBRARY_STATUSES.map((s) => (
-              <DropdownMenuItem key={s} onSelect={() => setStatus(s)}>
-                <Check className={cn(entry?.status === s ? "opacity-100" : "opacity-0")} />
-                {LIBRARY_STATUS_LABELS[s]}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <LibraryStatusMenu workId={workId} category={category} categories={categories} status={item?.status ?? null} />
         <Button
           variant="outline"
           size="icon"
           disabled={pending}
-          aria-pressed={entry?.is_favorite ?? false}
-          aria-label={entry?.is_favorite ? "お気に入りを解除" : "お気に入りに追加"}
-          className={cn(entry?.is_favorite && "text-rose-400 hover:text-rose-400")}
+          aria-pressed={isFavorite}
+          aria-label={isFavorite ? "お気に入りを解除" : "お気に入りに追加"}
+          className={cn(isFavorite && "text-rose-400 hover:text-rose-400")}
           onClick={() =>
             startTransition(async () => {
-              const res = await toggleFavorite(workId, !entry?.is_favorite);
+              const res = await toggleFavorite(workId, !isFavorite);
               if (!res.ok) toast.error(res.error);
               else router.refresh();
             })
           }
         >
-          <Heart className={cn(entry?.is_favorite && "fill-current")} />
+          <Heart className={cn(isFavorite && "fill-current")} />
         </Button>
       </div>
       <LibraryEditDialog
         workId={workId}
         workTitle={workTitle}
-        entry={entry}
-        progressUnit={progressUnit}
+        category={category}
+        categories={categories}
+        item={item}
+        isFavorite={isFavorite}
+        note={note}
         trigger={
           <Button variant="ghost" size="sm" className="text-muted-foreground">
             <SlidersHorizontal />

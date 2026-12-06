@@ -41,7 +41,7 @@ export async function updateProfile(values: ProfileFormValues): Promise<ActionRe
       bio: parsed.data.bio || null,
       website: parsed.data.website || null,
       avatar_url: avatar || null,
-      is_library_public: parsed.data.is_library_public,
+      is_public: parsed.data.is_public,
     })
     .eq("id", user.id);
   if (error) return { ok: false, error: dbErrorMessage(error, "プロフィールの更新に失敗しました") };

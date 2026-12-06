@@ -4,8 +4,18 @@ import type { Database } from "@/types/database";
 import { getSupabaseEnv } from "@/lib/env";
 
 /** ログインが必要なパス */
-const PROTECTED_PREFIXES = ["/library", "/stats", "/following", "/notifications", "/settings", "/profile", "/works/new"];
-const PROTECTED_PATTERNS = [/^\/works\/[^/]+\/(edit|review)$/];
+const PROTECTED_PREFIXES = [
+  "/library",
+  "/feed",
+  "/notifications",
+  "/settings",
+  "/profile",
+  "/works/new",
+  "/reviews/new",
+  "/admin",
+  "/reset-password",
+];
+const PROTECTED_PATTERNS = [/^\/works\/[^/]+\/edit$/, /^\/reviews\/[^/]+\/edit$/];
 
 export function isProtectedPath(pathname: string): boolean {
   return (
@@ -51,7 +61,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && (pathname === "/login" || pathname === "/signup")) {
+  if (user && (pathname === "/login" || pathname === "/register")) {
     const home = request.nextUrl.clone();
     home.pathname = "/";
     home.search = "";

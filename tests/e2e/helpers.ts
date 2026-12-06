@@ -11,7 +11,7 @@ export async function login(page: Page, email: string, password = "password123")
 export async function logout(page: Page) {
   await page.getByRole("button", { name: "ユーザーメニュー" }).click();
   await page.getByRole("menuitem", { name: "ログアウト" }).click();
-  await expect(page.getByRole("link", { name: "ログイン" })).toBeVisible();
+  await expect(page.locator("header").getByRole("link", { name: "ログイン" })).toBeVisible();
 }
 
 export function uniqueSuffix() {

@@ -4,7 +4,16 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { loginSchema, signupSchema, type LoginValues, type SignupValues } from "@/lib/validations/auth";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  resetPasswordSchema,
+  signupSchema,
+  type ForgotPasswordValues,
+  type LoginValues,
+  type ResetPasswordValues,
+  type SignupValues,
+} from "@/lib/validations/auth";
 import { getSiteUrl } from "@/lib/env";
 import { type ActionResult, zodFieldErrors } from "./types";
 
@@ -71,4 +80,56 @@ export async function signOut() {
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+/** パスワード再設定メールの送信（登録の有無は応答から判別できないようにする） */
+export async function requestPasswordReset(values: ForgotPasswordValues): Promise<ActionResult> {
+  const parsed = forgotPasswordSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: "入力内容を確認してください", fieldErrors: zodFieldErrors(parsed.error.issues) };
+  const supabase = await createClient();
+  const h = await headers();
+  const origin = h.get("origin") ?? getSiteUrl();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${origin}/auth/callback?next=/reset-password`,
+  });
+  if (error && error.status === 429) {
+    return { ok: false, error: "送信回数の上限に達しました。しばらく待ってから再度お試しください" };
+  }
+  return { ok: true };
+}
+
+/** 再設定リンクからログインした状態で新しいパスワードを設定 */
+export async function updatePassword(values: ResetPasswordValues): Promise<ActionResult> {
+  const parsed = resetPasswordSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: "入力内容を確認してください", fieldErrors: zodFieldErrors(parsed.error.issues) };
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims) return { ok: false, error: "リンクの有効期限が切れています。もう一度再設定メールを送信してください" };
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    const message =
+      error.code === "same_password"
+        ? "現在と異なるパスワードを指定してください"
+        : error.code === "weak_password"
+          ? "パスワードが弱すぎます"
+          : "パスワードの更新に失敗しました";
+    return { ok: false, error: message };
+  }
+  return { ok: true };
+}
+
+/** メール確認メールの再送信 */
+export async function resendConfirmation(values: ForgotPasswordValues): Promise<ActionResult> {
+  const parsed = forgotPasswordSchema.safeParse(values);
+  if (!parsed.success) return { ok: false, error: "メールアドレスを確認してください" };
+  const supabase = await createClient();
+  const h = await headers();
+  const origin = h.get("origin") ?? getSiteUrl();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: parsed.data.email,
+    options: { emailRedirectTo: `${origin}/auth/callback` },
+  });
+  if (error && error.status === 429) return { ok: false, error: "しばらく待ってから再度お試しください" };
+  return { ok: true };
 }

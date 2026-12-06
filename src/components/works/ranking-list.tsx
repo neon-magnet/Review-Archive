@@ -1,31 +1,38 @@
 import Link from "next/link";
-import type { RankingItem } from "@/lib/data/stats";
-import { mediaTypeLabel } from "@/lib/constants";
-import { formatRating } from "@/lib/rating";
+import { TrendingUp } from "lucide-react";
+import type { RankingRow } from "@/lib/data/works";
+import { categoryLabel, type RankingKind } from "@/lib/constants";
+import { formatScore } from "@/lib/rating";
 import { cn } from "@/lib/utils";
+import { ScoreDisplay } from "@/components/reviews/score";
 import { WorkCover } from "./work-cover";
-import { RatingStars } from "@/components/reviews/rating-stars";
+import { SampleBadge } from "./badges";
 
-/** コンパクトなランキング（サイドバー・ホーム用） */
-export function CompactRankingList({ items }: { items: RankingItem[] }) {
+function rankTone(rank: number) {
+  return cn(
+    rank === 1 && "text-amber-300",
+    rank === 2 && "text-zinc-300",
+    rank === 3 && "text-orange-400",
+    rank > 3 && "text-muted-foreground",
+  );
+}
+
+/** コンパクトなランキング（トップページ用） */
+export function CompactRankingList({ items, kind = "overall" }: { items: RankingRow[]; kind?: RankingKind | "most_reviewed" }) {
   return (
     <ol className="space-y-3">
       {items.map((item) => (
-        <li key={item.work.id}>
-          <Link href={`/works/${item.work.id}`} className="group flex items-center gap-3">
-            <span
-              className={cn(
-                "w-5 shrink-0 text-center text-sm font-black tabular-nums",
-                item.rank <= 3 ? "text-primary" : "text-muted-foreground",
-              )}
-            >
-              {item.rank}
-            </span>
-            <WorkCover title={item.work.title} mediaType={item.work.media_type} coverUrl={item.work.cover_url} size="xs" className="w-10 shrink-0 rounded-md" />
+        <li key={item.id}>
+          <Link href={`/works/${item.id}`} className="group flex items-center gap-3">
+            <span className={cn("w-5 shrink-0 text-center text-sm font-black tabular-nums", rankTone(item.rank))}>{item.rank}</span>
+            <WorkCover title={item.title} category={item.category} coverUrl={item.cover_image_url} size="xs" className="w-10 shrink-0 rounded-md" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium group-hover:text-primary">{item.work.title}</p>
+              <p className="truncate text-sm font-medium group-hover:text-primary">{item.title}</p>
               <p className="text-xs text-muted-foreground">
-                {mediaTypeLabel(item.work.media_type)} ・ ★{formatRating(item.avg_rating)} ({item.review_count})
+                {categoryLabel(item.category)} ・{" "}
+                {kind === "trending" || kind === "popular"
+                  ? `活動 ${item.activity}`
+                  : `平均 ${formatScore(item.score_avg)}（${item.review_count}件）`}
               </p>
             </div>
           </Link>
@@ -35,41 +42,53 @@ export function CompactRankingList({ items }: { items: RankingItem[] }) {
   );
 }
 
-/** ランキングページ用の詳細リスト */
-export function RankingTable({ items, sortLabel }: { items: RankingItem[]; sortLabel: string }) {
+/** ランキングページ用の詳細リスト。平均点とレビュー数は常に分けて表示する */
+export function RankingTable({ items, kind }: { items: RankingRow[]; kind: RankingKind | "most_reviewed" }) {
   return (
     <ol className="divide-y rounded-xl border bg-card">
       {items.map((item) => (
-        <li key={item.work.id} className="flex items-center gap-4 p-3 sm:p-4" data-testid="ranking-item">
-          <span
-            className={cn(
-              "w-8 shrink-0 text-center text-xl font-black tabular-nums",
-              item.rank === 1 && "text-amber-300",
-              item.rank === 2 && "text-zinc-300",
-              item.rank === 3 && "text-orange-400",
-              item.rank > 3 && "text-muted-foreground",
-            )}
-          >
-            {item.rank}
-          </span>
-          <Link href={`/works/${item.work.id}`} className="w-14 shrink-0 sm:w-16">
-            <WorkCover title={item.work.title} mediaType={item.work.media_type} coverUrl={item.work.cover_url} size="sm" />
+        <li key={item.id} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4" data-testid="ranking-item">
+          <span className={cn("w-8 shrink-0 text-center text-xl font-black tabular-nums", rankTone(item.rank))}>{item.rank}</span>
+          <Link href={`/works/${item.id}`} className="w-12 shrink-0 sm:w-16">
+            <WorkCover title={item.title} category={item.category} coverUrl={item.cover_image_url} size="sm" />
           </Link>
           <div className="min-w-0 flex-1 space-y-1">
-            <Link href={`/works/${item.work.id}`} className="line-clamp-2 font-medium hover:text-primary">
-              {item.work.title}
+            <Link href={`/works/${item.id}`} className="line-clamp-2 font-medium hover:text-primary">
+              {item.title}
             </Link>
-            <p className="text-xs text-muted-foreground">
-              {mediaTypeLabel(item.work.media_type)}
-              {item.work.release_date && ` ・ ${item.work.release_date.slice(0, 4)}`}
+            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {categoryLabel(item.category)}
+              {item.release_date && <span>・ {item.release_date.slice(0, 4)}</span>}
+              {item.is_sample && <SampleBadge compact className="text-[10px]" />}
             </p>
-            <RatingStars rating={item.avg_rating} size="sm" showValue />
+            <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground sm:hidden">
+              <span>平均 {formatScore(item.score_avg)}</span>
+              <span>{item.review_count}件</span>
+            </p>
           </div>
-          <dl className="hidden shrink-0 grid-cols-2 gap-x-6 gap-y-1 text-right text-xs sm:grid">
-            <dt className="text-muted-foreground">レビュー</dt>
+          <dl className="hidden shrink-0 grid-cols-[auto_auto] gap-x-4 gap-y-0.5 text-right text-xs sm:grid">
+            <dt className="text-muted-foreground">平均点</dt>
+            <dd>
+              <ScoreDisplay score={item.score_avg} size="sm" showMax={false} />
+            </dd>
+            <dt className="text-muted-foreground">レビュー数</dt>
             <dd className="font-semibold tabular-nums">{item.review_count}</dd>
-            <dt className="text-muted-foreground">{sortLabel}</dt>
-            <dd className="font-semibold tabular-nums">{(item.score / 2).toFixed(2)}</dd>
+            {(kind === "overall" || kind === "new") && (
+              <>
+                <dt className="text-muted-foreground" title="ベイズ平均（レビュー数で補正したスコア）">補正スコア</dt>
+                <dd className="font-semibold tabular-nums">{formatScore(item.weighted_score, 2)}</dd>
+              </>
+            )}
+            {(kind === "popular" || kind === "trending") && (
+              <>
+                <dt className="text-muted-foreground">活動量</dt>
+                <dd className="inline-flex items-center justify-end gap-1 font-semibold tabular-nums">
+                  {kind === "trending" && <TrendingUp className="size-3 text-emerald-400" />}
+                  {item.activity}
+                  {kind === "trending" && <span className="font-normal text-muted-foreground">（前期間 {item.previous_activity}）</span>}
+                </dd>
+              </>
+            )}
           </dl>
         </li>
       ))}

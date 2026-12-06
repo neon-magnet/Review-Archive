@@ -41,7 +41,7 @@ export function Header({ user, unreadCount }: { user: CurrentUser | null; unread
                 </Link>
               </Button>
               <NotificationBell initialCount={unreadCount} />
-              <UserMenu profile={user.profile} />
+              <UserMenu profile={user.profile} isAdmin={user.isAdmin} />
             </>
           ) : (
             <>
@@ -49,7 +49,7 @@ export function Header({ user, unreadCount }: { user: CurrentUser | null; unread
                 <Link href="/login">ログイン</Link>
               </Button>
               <Button asChild size="sm">
-                <Link href="/signup">新規登録</Link>
+                <Link href="/register">新規登録</Link>
               </Button>
             </>
           )}

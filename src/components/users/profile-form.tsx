@@ -15,9 +15,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { profileFormSchema, type ProfileFormValues } from "@/lib/validations/profile";
 import { createClient } from "@/lib/supabase/client";
 import { updateProfile } from "@/app/actions/profile";
+import { AVATAR_MAX_BYTES, IMAGE_MIME_TYPES } from "@/lib/constants";
 import { UserAvatar } from "./user-avatar";
 
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 export function ProfileForm({ userId, defaultValues }: { userId: string; defaultValues: ProfileFormValues }) {
   const router = useRouter();
@@ -36,8 +36,8 @@ export function ProfileForm({ userId, defaultValues }: { userId: string; default
   const displayName = useWatch({ control, name: "display_name" });
 
   async function uploadAvatar(file: File) {
-    if (!file.type.startsWith("image/")) return toast.error("画像ファイルを選択してください");
-    if (file.size > MAX_AVATAR_BYTES) return toast.error("画像サイズは 2MB 以下にしてください");
+    if (!(IMAGE_MIME_TYPES as readonly string[]).includes(file.type)) return toast.error("JPEG / PNG / WebP / GIF の画像を選択してください");
+    if (file.size > AVATAR_MAX_BYTES) return toast.error("画像サイズは 2MB 以下にしてください");
     setUploading(true);
     try {
       const supabase = createClient();
@@ -109,14 +109,14 @@ export function ProfileForm({ userId, defaultValues }: { userId: string; default
       </FormField>
       <Controller
         control={control}
-        name="is_library_public"
+        name="is_public"
         render={({ field }) => (
           <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
             <div className="space-y-1">
-              <Label htmlFor="is_library_public">ライブラリを公開する</Label>
-              <p className="text-xs text-muted-foreground">オフにすると、ライブラリと統計は自分だけが閲覧できます。</p>
+              <Label htmlFor="is_public">プロフィールを公開する</Label>
+              <p className="text-xs text-muted-foreground">オフにすると、自己紹介・レビュー・ライブラリ・統計などは自分だけが閲覧できます（他のユーザーには表示名とアイコンのみ表示されます）。</p>
             </div>
-            <Switch id="is_library_public" checked={field.value} onCheckedChange={field.onChange} />
+            <Switch id="is_public" checked={field.value} onCheckedChange={field.onChange} />
           </div>
         )}
       />

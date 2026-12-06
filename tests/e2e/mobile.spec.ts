@@ -12,10 +12,10 @@ test("モバイルではボトムナビゲーションで移動できる", async
 
 test("モバイルの検索ダイアログから検索できる", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "検索" }).click();
+  await page.locator("header").getByRole("button", { name: "検索" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("searchbox").fill("探偵");
   await dialog.getByRole("searchbox").press("Enter");
-  await expect(page).toHaveURL(/\/works\?q=/);
-  await expect(page.getByText(/検索結果 2 件/)).toBeVisible();
+  await expect(page).toHaveURL(/\/explore\?q=/);
+  await expect(page.getByText("（「探偵」の検索結果）")).toBeVisible();
 });

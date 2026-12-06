@@ -18,7 +18,7 @@ export function GlobalSearch({ className, autoFocus, onSubmitted }: { className?
         e.preventDefault();
         const params = new URLSearchParams();
         if (q.trim()) params.set("q", q.trim());
-        router.push(`/works${params.size ? `?${params}` : ""}`);
+        router.push(`/explore${params.size ? `?${params}` : ""}`);
         onSubmitted?.();
       }}
     >

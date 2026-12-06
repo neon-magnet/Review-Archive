@@ -1,51 +1,67 @@
 import { describe, expect, it } from "vitest";
-import { formatRating, starFills, toStars, weightedRating } from "@/lib/rating";
+import { averageRatedAspects, bayesianAverage, formatScore, isValidScore, SCORE_LABELS, scoreTone } from "@/lib/rating";
 
-describe("toStars", () => {
-  it("10段階を0.5刻みの5段階に変換する", () => {
-    expect(toStars(10)).toBe(5);
-    expect(toStars(7)).toBe(3.5);
-    expect(toStars(1)).toBe(0.5);
-  });
-  it("平均値は最も近い0.5刻みに丸める", () => {
-    expect(toStars(8.67)).toBe(4.5);
-    expect(toStars(8.2)).toBe(4);
-  });
-  it("null・範囲外を安全に扱う", () => {
-    expect(toStars(null)).toBe(0);
-    expect(toStars(undefined)).toBe(0);
-    expect(toStars(15)).toBe(5);
-    expect(toStars(-3)).toBe(0);
+describe("isValidScore", () => {
+  it("0〜10 の整数のみ有効", () => {
+    for (let i = 0; i <= 10; i++) expect(isValidScore(i)).toBe(true);
+    expect(isValidScore(-1)).toBe(false);
+    expect(isValidScore(11)).toBe(false);
+    expect(isValidScore(7.5)).toBe(false);
+    expect(isValidScore("7")).toBe(false);
+    expect(isValidScore(null)).toBe(false);
   });
 });
 
-describe("formatRating", () => {
-  it("5点満点・小数1桁で表示する", () => {
-    expect(formatRating(8.67)).toBe("4.3");
-    expect(formatRating(10)).toBe("5.0");
+describe("formatScore", () => {
+  it("未評価は — で、0 点とは区別する", () => {
+    expect(formatScore(null)).toBe("—");
+    expect(formatScore(undefined)).toBe("—");
+    expect(formatScore(0, 0)).toBe("0");
+    expect(formatScore(0)).toBe("0.0");
   });
-  it("評価なしは — を返す", () => {
-    expect(formatRating(null)).toBe("—");
-  });
-});
-
-describe("starFills", () => {
-  it("星の塗りを返す", () => {
-    expect(starFills(7)).toEqual([1, 1, 1, 0.5, 0]);
-    expect(starFills(10)).toEqual([1, 1, 1, 1, 1]);
-    expect(starFills(null)).toEqual([0, 0, 0, 0, 0]);
+  it("平均は小数 1 桁、文字列（numeric）も受け付ける", () => {
+    expect(formatScore(7.456)).toBe("7.5");
+    expect(formatScore("8.25")).toBe("8.3");
+    expect(formatScore(9, 0)).toBe("9");
+    expect(formatScore("abc")).toBe("—");
   });
 });
 
-describe("weightedRating", () => {
-  it("レビュー数が少ないほど全体平均に引き寄せられる", () => {
-    const few = weightedRating(10, 1, 5, 6);
-    const many = weightedRating(10, 100, 5, 6);
-    expect(few).toBeCloseTo((1 / 6) * 10 + (5 / 6) * 6);
+describe("bayesianAverage", () => {
+  it("レビューが少ないほど全体平均に近づく", () => {
+    const mean = 6;
+    const few = bayesianAverage(10, 1, 5, mean);
+    const many = bayesianAverage(10, 100, 5, mean);
+    expect(few).toBeCloseTo((1 * 10 + 5 * 6) / 6);
     expect(many).toBeGreaterThan(few);
     expect(many).toBeLessThan(10);
   });
-  it("レビュー0件なら全体平均", () => {
-    expect(weightedRating(0, 0, 3, 7)).toBe(7);
+  it("重み 0 なら単純平均、件数 0 なら全体平均", () => {
+    expect(bayesianAverage(8, 3, 0, 5)).toBe(8);
+    expect(bayesianAverage(8, 0, 5, 5)).toBe(5);
+  });
+  it("件数の多い 8.5 点は件数の少ない 10 点より上位になりうる", () => {
+    expect(bayesianAverage(8.5, 50, 5, 6.5)).toBeGreaterThan(bayesianAverage(10, 2, 5, 6.5));
+  });
+});
+
+describe("averageRatedAspects", () => {
+  it("未評価（null）は平均に含めず、0 点は含める", () => {
+    expect(averageRatedAspects({ story: 8, character: null, world: 0 })).toBe(4);
+    expect(averageRatedAspects({ story: null })).toBeNull();
+    expect(averageRatedAspects({})).toBeNull();
+  });
+});
+
+describe("scoreTone / SCORE_LABELS", () => {
+  it("点数帯で色が変わる", () => {
+    expect(scoreTone(9)).toContain("emerald");
+    expect(scoreTone(6)).toContain("sky");
+    expect(scoreTone(4)).toContain("amber");
+    expect(scoreTone(1)).toContain("rose");
+    expect(scoreTone(null)).toContain("muted");
+  });
+  it("0〜10 すべてにラベルがある", () => {
+    for (let i = 0; i <= 10; i++) expect(SCORE_LABELS[i]).toBeTruthy();
   });
 });
