@@ -401,3 +401,9 @@ insert into public.notifications (user_id, type, title, body, link, read_at)
 select id, 'system', 'Review Archive へようこそ',
        'これは開発用シードデータのお知らせです。作品・ユーザー・レビューはすべて架空のサンプルです。', '/explore', now()
 from public.profiles;
+
+-- 作品の編集履歴（初期版）。seed は save_work を経由しないため直接記録する
+insert into public.work_revisions (work_id, editor_id, action, snapshot, created_at)
+select w.id, w.created_by, 'create', public.work_snapshot(w.id), w.created_at
+from public.works w
+where not exists (select 1 from public.work_revisions r where r.work_id = w.id);

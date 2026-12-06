@@ -4,6 +4,8 @@ import { LoginForm } from "@/components/auth/login-form";
 import { firstParam } from "@/lib/utils";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/data/auth";
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
+import { getEnabledOAuthProviders } from "@/lib/oauth";
 
 export const metadata: Metadata = { title: "ログイン" };
 
@@ -20,7 +22,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <CardDescription>Review Archive へようこそ</CardDescription>
         </CardHeader>
         <CardContent>
-          <LoginForm next={next} initialError={error} />
+          <div className="space-y-4">
+            <OAuthButtons providers={getEnabledOAuthProviders()} next={next} />
+            <LoginForm next={next} initialError={error} />
+          </div>
         </CardContent>
       </Card>
     </div>

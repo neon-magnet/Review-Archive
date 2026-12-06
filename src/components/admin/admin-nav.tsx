@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/admin/users", label: "ユーザー" },
   { href: "/admin/reports", label: "通報" },
   { href: "/admin/tags", label: "タグ" },
+  { href: "/admin/works", label: "作品の統合" },
 ];
 
 export function AdminNav() {

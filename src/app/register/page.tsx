@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SignupForm } from "@/components/auth/signup-form";
 import { getCurrentUser } from "@/lib/data/auth";
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
+import { getEnabledOAuthProviders } from "@/lib/oauth";
 
 export const metadata: Metadata = { title: "新規登録" };
 
@@ -16,7 +18,10 @@ export default async function RegisterPage() {
           <CardDescription>作品の記録とレビューをはじめましょう</CardDescription>
         </CardHeader>
         <CardContent>
-          <SignupForm />
+          <div className="space-y-4">
+            <OAuthButtons providers={getEnabledOAuthProviders()} label="で登録" />
+            <SignupForm />
+          </div>
         </CardContent>
       </Card>
     </div>

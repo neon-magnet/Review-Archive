@@ -168,6 +168,7 @@ export const GAME_CLEAR_STATUS: Record<string, string> = {
 };
 
 export const WORK_SORTS = {
+  relevance: "関連度順",
   popular: "人気順",
   rating: "評価順",
   newest: "新しい作品順",
@@ -175,6 +176,18 @@ export const WORK_SORTS = {
   title: "タイトル順",
 } as const;
 export type WorkSort = keyof typeof WORK_SORTS;
+
+/** 検索語の有無で既定の並び順を決める（検索時は関連度順） */
+export function defaultWorkSort(q?: string | null): WorkSort {
+  return q && q.trim() ? "relevance" : "popular";
+}
+
+export function resolveWorkSort(raw: string | null | undefined, q?: string | null): WorkSort {
+  const fallback = defaultWorkSort(q);
+  if (!raw || !(raw in WORK_SORTS)) return fallback;
+  if (raw === "relevance" && fallback !== "relevance") return "popular";
+  return raw as WorkSort;
+}
 
 export const REVIEW_SORTS = {
   newest: "新着順",

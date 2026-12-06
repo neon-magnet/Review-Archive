@@ -128,3 +128,17 @@ export async function broadcastAnnouncement(values: z.input<typeof announcementS
   revalidatePath("/", "layout");
   return { ok: true, data: { count: data ?? 0 } };
 }
+
+/** 重複作品の統合。source のレビュー・ライブラリ等を target に移して source を削除する */
+export async function mergeWorks(sourceId: string, targetId: string): Promise<ActionResult<{ reviews: number; library: number; conflicts: number }>> {
+  const admin = await requireAdminAction();
+  if (!admin) return DENIED;
+  if (!isUuid(sourceId) || !isUuid(targetId)) return { ok: false, error: "作品が見つかりません" };
+  if (sourceId === targetId) return { ok: false, error: "統合元と統合先には異なる作品を指定してください" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_merge_works", { p_source: sourceId, p_target: targetId });
+  if (error) return { ok: false, error: dbErrorMessage(error, "統合に失敗しました") };
+  revalidatePath("/", "layout");
+  const result = (data ?? {}) as { reviews?: number; library?: number; conflicts?: number };
+  return { ok: true, data: { reviews: result.reviews ?? 0, library: result.library ?? 0, conflicts: result.conflicts ?? 0 } };
+}

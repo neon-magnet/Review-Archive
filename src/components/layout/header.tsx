@@ -40,7 +40,7 @@ export function Header({ user, unreadCount }: { user: CurrentUser | null; unread
                   <Plus className="size-5" />
                 </Link>
               </Button>
-              <NotificationBell initialCount={unreadCount} />
+              <NotificationBell userId={user.id} initialCount={unreadCount} />
               <UserMenu profile={user.profile} isAdmin={user.isAdmin} />
             </>
           ) : (

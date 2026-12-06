@@ -31,7 +31,7 @@
 | 取得・キャッシュ | Server Components + `lib/data/*`（server-only）、TanStack Query（通知ポーリング、自動保存、外部検索） | |
 | 更新 | Server Actions（`app/actions/*`）→ Supabase（ユーザーセッション） | 権限は RLS が最終判定 |
 | 外部 API | `lib/external/*`（プロバイダごとのアダプタ + 正規化）、Route Handler 経由、プロセス内 TTL キャッシュ + Next.js の fetch キャッシュ（revalidate 1 時間）。DB キャッシュテーブルは採用しなかった | API キーはサーバーのみ |
-| DB | PostgreSQL（Supabase）: RLS、トリガー、RPC、pg_trgm | 集計値はトリガーで維持 |
+| DB | PostgreSQL（Supabase）: RLS、トリガー、RPC、PGroonga（日本語全文検索）・pg_trgm、Realtime（通知） | 集計値はトリガーで維持 |
 | グラフ | Recharts | |
 | テスト | Vitest（unit / integration）、Playwright（E2E） | |
 
@@ -67,7 +67,8 @@ tests/ unit/ integration/ e2e/
 | `/` | トップ | – |
 | `/explore` | 作品探索（検索・絞り込み） | – |
 | `/works/new` `/works/[id]/edit` | 作品登録（外部 API 取り込み / 手動）・編集 | 要 |
-| `/works/[id]` | 作品詳細 | – |
+| `/works/[id]` | 作品詳細（統合済みの旧 ID は統合先へリダイレクト） | – |
+| `/works/[id]/history` | 作品の編集履歴 | – |
 | `/reviews` | レビュー一覧（新着 / 人気 / 高評価 / 低評価、いいねした） | – |
 | `/reviews/[id]` | レビュー詳細 | – |
 | `/reviews/new?work=` `/reviews/[id]/edit` | レビュー作成・編集（確認画面・自動保存） | 要 |
@@ -77,8 +78,9 @@ tests/ unit/ integration/ e2e/
 | `/feed` | フォロー中の活動 | 要 |
 | `/users/[id]` | プロフィール（ユーザー名または UUID） | – |
 | `/notifications` `/settings` | 通知・設定 | 要 |
-| `/login` `/register` `/forgot-password` `/reset-password` | 認証 | – |
-| `/admin/**` | 管理画面 | 管理者 |
+| `/login` `/register` `/forgot-password` `/reset-password` | 認証（OAuth は環境変数で有効化） | – |
+| `/account-deleted` | アカウント削除の完了 | – |
+| `/admin/**` | 管理画面（`/admin/works`: 重複作品の統合） | 管理者 |
 
 旧 URL（`/works` `/stats` `/following` `/signup`）は新 URL へリダイレクトします。
 
@@ -169,6 +171,7 @@ erDiagram
 | 4 ライブラリ・統計 | ステータス名切替・履歴・カード / リスト・統計ダッシュボード（期間・5 グラフ）・コミュニティ統計 | 統合 / E2E |
 | 5 ランキング | 種類別・期間別・年間ベスト（個人 / コミュニティ, JST）・公平性設定 | ユニット（JST 境界）、統合（集計） |
 | 6 品質 | 管理画面・通報・ブロック / ミュート・レート制限・ヘッダー・エラー UX・全テスト・README | 全テスト、スクリーンショット確認 |
+| 7 追加機能 | PGroonga 日本語全文検索、作品の編集履歴・重複統合、アカウント削除、OAuth ログイン、Realtime 通知 | 統合テスト（検索・統合・削除・Realtime の RLS）、E2E |
 
 ## 5. 前提・判断事項
 

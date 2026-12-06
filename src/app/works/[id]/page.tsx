@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ExternalLink, Heart, MessageSquareText, Pencil, Users } from "lucide-react";
+import { notFound, permanentRedirect } from "next/navigation";
+import { ExternalLink, Heart, History, MessageSquareText, Pencil, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +20,7 @@ import { ReportButton } from "@/components/reviews/report-button";
 import { ScoreDistributionChart } from "@/components/stats/stats-charts";
 import { LibraryControl } from "@/components/library/library-control";
 import { getCurrentUser } from "@/lib/data/auth";
-import { getRelatedWorks, getWork, getWorkAspectAverages, getWorkScoreDistribution, listCategories } from "@/lib/data/works";
+import { getRelatedWorks, getWork, getWorkAspectAverages, getWorkRedirect, getWorkScoreDistribution, listCategories } from "@/lib/data/works";
 import { getMyReviewId, listReviews } from "@/lib/data/reviews";
 import { getLibraryItem } from "@/lib/data/library";
 import { REVIEW_SORTS, WORK_STATUS_LABELS, creatorRoleLabel, detailFieldsFor, type ReviewSort } from "@/lib/constants";
@@ -45,7 +45,12 @@ function formatDetailValue(value: unknown, field: ReturnType<typeof detailFields
 export default async function WorkDetailPage({ params, searchParams }: PageProps<"/works/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const work = await getWork(id);
-  if (!work) notFound();
+  if (!work) {
+    // 重複統合された作品の旧 URL は統合先へ転送する
+    const target = await getWorkRedirect(id);
+    if (target) permanentRedirect(`/works/${target}`);
+    notFound();
+  }
 
   const sortParam = firstParam(sp.sort);
   const sort: ReviewSort = sortParam && sortParam in REVIEW_SORTS ? (sortParam as ReviewSort) : "newest";
@@ -258,6 +263,12 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
                 </p>
               )}
               <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={`/works/${work.id}/history`}>
+                    <History />
+                    編集履歴
+                  </Link>
+                </Button>
                 {canEdit && (
                   <>
                     <Button asChild variant="outline" size="sm">

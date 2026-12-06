@@ -10,7 +10,7 @@ import { WorkFilters } from "@/components/works/work-filters";
 import { TagList } from "@/components/works/tag-list";
 import { getCurrentUser } from "@/lib/data/auth";
 import { listCategories, listGenres, listPopularTags, searchWorks } from "@/lib/data/works";
-import { WORK_SORTS, type WorkSort } from "@/lib/constants";
+import { resolveWorkSort, type WorkSort } from "@/lib/constants";
 import { clampPage, firstParam } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "作品を探す" };
@@ -25,7 +25,7 @@ export default async function ExplorePage({ searchParams }: PageProps<"/explore"
   const yearRaw = Number(firstParam(sp.year));
   const year = Number.isInteger(yearRaw) && yearRaw >= 1800 && yearRaw <= 2200 ? yearRaw : undefined;
   const sortParam = firstParam(sp.sort);
-  const sort: WorkSort = sortParam && sortParam in WORK_SORTS ? (sortParam as WorkSort) : "popular";
+  const sort: WorkSort = resolveWorkSort(sortParam, q);
   const page = clampPage(firstParam(sp.page));
 
   const [user, categories, genres, tags, result] = await Promise.all([

@@ -9,6 +9,7 @@ import { UnblockButton } from "@/components/users/unblock-button";
 import { requireUser } from "@/lib/data/auth";
 import { getProfileDetails, listBlockedAndMuted } from "@/lib/data/profiles";
 import { signOut } from "@/app/actions/auth";
+import { DeleteAccountButton } from "@/components/auth/delete-account";
 
 export const metadata: Metadata = { title: "設定" };
 
@@ -88,6 +89,11 @@ export default async function SettingsPage() {
                 ログアウト
               </Button>
             </form>
+          </div>
+          <div className="space-y-2 border-t pt-4">
+            <h3 className="text-sm font-medium text-destructive">アカウントの削除</h3>
+            <p className="text-sm text-muted-foreground">アカウントと投稿したすべてのデータを完全に削除します。</p>
+            <DeleteAccountButton username={p.username} />
           </div>
         </CardContent>
       </Card>

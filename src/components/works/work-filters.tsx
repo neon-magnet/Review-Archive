@@ -6,7 +6,7 @@ import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { WORK_SORTS, type CategoryInfo } from "@/lib/constants";
+import { WORK_SORTS, defaultWorkSort, resolveWorkSort, type CategoryInfo } from "@/lib/constants";
 import type { Genre } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +33,9 @@ export function WorkFilters({ categories, genres }: { categories: CategoryInfo[]
 
   const category = searchParams.get("category") ?? "";
   const genre = searchParams.get("genre") ?? "";
-  const sort = searchParams.get("sort") ?? "popular";
+  const activeQ = searchParams.get("q");
+  const sort = resolveWorkSort(searchParams.get("sort"), activeQ);
+  const sortDefault = defaultWorkSort(activeQ);
   const tag = searchParams.get("tag");
   const thisYear = new Date().getFullYear();
 
@@ -96,8 +98,10 @@ export function WorkFilters({ categories, genres }: { categories: CategoryInfo[]
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect aria-label="並び替え" className="w-40" value={sort} onChange={(e) => update("sort", e.target.value === "popular" ? null : e.target.value)}>
-          {Object.entries(WORK_SORTS).map(([value, label]) => (
+        <NativeSelect aria-label="並び替え" className="w-40" value={sort} onChange={(e) => update("sort", e.target.value === sortDefault ? null : e.target.value)}>
+          {Object.entries(WORK_SORTS)
+            .filter(([value]) => value !== "relevance" || sortDefault === "relevance")
+            .map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>

@@ -23,6 +23,7 @@ import {
   adminDeleteReview,
   adminDeleteTag,
   broadcastAnnouncement,
+  mergeWorks,
   resolveReport,
   setUserSuspension,
   updateRankingSettings,
@@ -245,5 +246,40 @@ export function AnnouncementForm() {
         {pending ? "送信中…" : "全ユーザーに送信"}
       </Button>
     </form>
+  );
+}
+
+/** 重複作品の統合（確認ダイアログ付き） */
+export function MergeWorksButton({ sourceId, targetId, sourceTitle, targetTitle }: { sourceId: string; targetId: string; sourceTitle: string; targetTitle: string }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const merge = () =>
+    startTransition(async () => {
+      const res = await mergeWorks(sourceId, targetId);
+      if (!res.ok) return void toast.error(res.error);
+      toast.success(`統合しました（レビュー ${res.data.reviews} 件・ライブラリ ${res.data.library} 件を移動）`);
+      router.push(`/works/${targetId}`);
+    });
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="destructive" disabled={pending}>
+          統合する
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>作品を統合しますか？</AlertDialogTitle>
+          <AlertDialogDescription>
+            「{sourceTitle}」のレビュー・ライブラリ・お気に入り・タグなどを「{targetTitle}」へ移し、「{sourceTitle}」を削除します。
+            同じユーザーが両方にレビューしている場合は一方のみ残り、もう一方の内容はレビューの変更履歴に保存されます。この操作は元に戻せません。
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>キャンセル</AlertDialogCancel>
+          <AlertDialogAction onClick={merge}>統合する</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

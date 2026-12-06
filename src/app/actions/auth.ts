@@ -15,7 +15,8 @@ import {
   type SignupValues,
 } from "@/lib/validations/auth";
 import { getSiteUrl } from "@/lib/env";
-import { type ActionResult, zodFieldErrors } from "./types";
+import { getEnabledOAuthProviders, isOAuthProvider } from "@/lib/oauth";
+import { type ActionResult, dbErrorMessage, zodFieldErrors } from "./types";
 
 function safeNext(next: string | null | undefined): string {
   // オープンリダイレクト対策: アプリ内の相対パスのみ許可
@@ -132,4 +133,55 @@ export async function resendConfirmation(values: ForgotPasswordValues): Promise<
   });
   if (error && error.status === 429) return { ok: false, error: "しばらく待ってから再度お試しください" };
   return { ok: true };
+}
+
+/** OAuth ログインの開始。Supabase の認可 URL へリダイレクトする（PKCE） */
+export async function signInWithOAuthProvider(provider: string, next?: string): Promise<ActionResult> {
+  if (!isOAuthProvider(provider) || !getEnabledOAuthProviders().includes(provider)) {
+    return { ok: false, error: "このログイン方法は利用できません" };
+  }
+  const supabase = await createClient();
+  const h = await headers();
+  const origin = h.get("origin") ?? getSiteUrl();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext(next))}` },
+  });
+  if (error || !data.url) return { ok: false, error: "ログインを開始できませんでした。時間をおいて再度お試しください" };
+  redirect(data.url);
+}
+
+/** アカウント削除。本人のアップロード画像を削除してから DB 側で auth.users を削除する */
+export async function deleteMyAccount(confirmUsername: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const uid = claims?.claims.sub;
+  if (!uid) return { ok: false, error: "ログインしてください" };
+
+  const { data: profile } = await supabase.from("profiles").select("username").eq("id", uid).single();
+  if (!profile || profile.username.toLowerCase() !== confirmUsername.trim().toLowerCase()) {
+    return { ok: false, error: "ユーザー名が一致しません" };
+  }
+
+  const check = await supabase.rpc("delete_my_account", { p_confirm_username: confirmUsername.trim(), p_dry_run: true });
+  if (check.error) return { ok: false, error: check.error.hint || dbErrorMessage(check.error, "アカウントを削除できませんでした") };
+
+  // 本人フォルダのアバター・レビュー画像を削除（RLS で本人のファイルのみ削除可能）
+  for (const bucket of ["avatars", "review-images"] as const) {
+    for (let i = 0; i < 20; i++) {
+      const { data: files } = await supabase.storage.from(bucket).list(uid, { limit: 100 });
+      const paths = (files ?? []).filter((f) => f.id).map((f) => `${uid}/${f.name}`);
+      if (paths.length === 0) break;
+      const { error } = await supabase.storage.from(bucket).remove(paths);
+      if (error) return { ok: false, error: "画像の削除に失敗しました。時間をおいて再度お試しください" };
+    }
+  }
+
+  const { error } = await supabase.rpc("delete_my_account", { p_confirm_username: confirmUsername.trim() });
+  if (error) {
+    return { ok: false, error: error.hint || dbErrorMessage(error, "アカウントを削除できませんでした") };
+  }
+  await supabase.auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout");
+  redirect("/account-deleted");
 }

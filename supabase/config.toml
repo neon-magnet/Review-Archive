@@ -336,6 +336,29 @@ skip_nonce_check = false
 # If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
 email_optional = false
 
+# Review Archive の OAuth ログイン（任意）。使う場合は enabled = true にし、
+# クライアント ID / シークレットは環境変数で渡す（git にコミットしない）。
+# あわせてアプリ側の環境変数 AUTH_OAUTH_PROVIDERS（例: "google,github"）を設定する。
+# コールバック URL は http://127.0.0.1:54321/auth/v1/callback（本番は https://<project>.supabase.co/auth/v1/callback）。
+[auth.external.google]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+redirect_uri = ""
+url = ""
+# ローカルで Google ログインを使う場合に必要
+skip_nonce_check = true
+email_optional = false
+
+[auth.external.github]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET)"
+redirect_uri = ""
+url = ""
+skip_nonce_check = false
+email_optional = false
+
 # Allow Solana wallet holders to sign in to your project via the Sign in with Solana (SIWS, EIP-4361) standard.
 # You can configure "web3" rate limit in the [auth.rate_limit] section and set up [auth.captcha] if self-hosting.
 [auth.web3.solana]

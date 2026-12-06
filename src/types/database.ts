@@ -587,6 +587,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"work_redirects": {
+                  Row: {
+                    "merged_at": string,"merged_by": string | null,"source_id": string,"source_title": string,"target_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "merged_at"?: string,"merged_by"?: string | null,"source_id": string,"source_title": string,"target_id": string
+                  }
+                  Update: {
+                    "merged_at"?: string,"merged_by"?: string | null,"source_id"?: string,"source_title"?: string,"target_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_redirects_merged_by_fkey"
+      columns: ["merged_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_redirects_target_id_fkey"
+      columns: ["target_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"work_revisions": {
+                  Row: {
+                    "action": string,"created_at": string,"editor_id": string | null,"id": string,"note": string | null,"snapshot": NonNullable<Json>,"work_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"created_at"?: string,"editor_id"?: string | null,"id"?: string,"note"?: string | null,"snapshot": NonNullable<Json>,"work_id": string
+                  }
+                  Update: {
+                    "action"?: string,"created_at"?: string,"editor_id"?: string | null,"id"?: string,"note"?: string | null,"snapshot"?: NonNullable<Json>,"work_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_revisions_editor_id_fkey"
+      columns: ["editor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_revisions_work_id_fkey"
+      columns: ["work_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"work_stats": {
                   Row: {
                     "completed_count": number,"favorite_count": number,"library_count": number,"review_count": number,"score_avg": number | null,"score_sum": number,"updated_at": string,"work_id": string
@@ -665,7 +717,12 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "admin_list_reports":
+            "admin_duplicate_candidates":
+{ Args: { "p_limit"?: number }; Returns: {
+              "a_id": string,"a_title": string,"b_id": string,"b_title": string,"category": string,"similarity": number
+            }[]
+                           },
+"admin_list_reports":
 { Args: { "p_limit"?: number,"p_status"?: Database["public"]['Enums']["report_status"] }; Returns: {
               "created_at": string,"details": string,"id": string,"reason": string,"reporter_username": string,"status": Database["public"]['Enums']["report_status"],"target_id": string,"target_link": string,"target_owner_id": string,"target_preview": string,"target_type": Database["public"]['Enums']["report_target"]
             }[]
@@ -674,6 +731,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_q"?: string }; Returns: {
               "created_at": string,"display_name": string,"email": string,"id": string,"last_sign_in_at": string,"report_count": number,"review_count": number,"role": Database["public"]['Enums']["user_role"],"suspended_at": string,"suspended_reason": string,"total_count": number,"username": string
             }[]
+                           },
+"admin_merge_works":
+{ Args: { "p_source": string,"p_target": string }; Returns: Json
                            },
 "admin_set_suspension":
 { Args: { "p_reason"?: string,"p_suspend": boolean,"p_user": string }; Returns: undefined
@@ -695,6 +755,9 @@ isOneToOne: false
                            },
 "create_notification":
 { Args: { "p_actor": string,"p_comment"?: string,"p_review"?: string,"p_type": Database["public"]['Enums']["notification_type"],"p_user": string }; Returns: undefined
+                           },
+"delete_my_account":
+{ Args: { "p_confirm_username": string,"p_dry_run"?: boolean }; Returns: undefined
                            },
 "enforce_rate_limit":
 { Args: { "p_limit": number,"p_table": string,"p_user_column": string,"p_window": string }; Returns: undefined
@@ -754,6 +817,9 @@ isOneToOne: false
 "period_range":
 { Args: { "p_period": string,"p_year"?: number }; Returns: Record<string, unknown>
                            },
+"record_work_revision":
+{ Args: { "p_action": string,"p_work_id": string }; Returns: undefined
+                           },
 "refresh_work_search_text":
 { Args: { "p_work_id": string }; Returns: undefined
                            },
@@ -766,6 +832,12 @@ isOneToOne: false
 "save_work":
 { Args: { "p_creators"?: Json,"p_external"?: Json,"p_genre_ids"?: (string)[],"p_tags"?: (string)[],"p_work": Json,"p_work_id": string }; Returns: string
                            },
+"search_normalize":
+{ Args: { "p_text": string }; Returns: string
+                           },
+"search_work_ids_fulltext":
+{ Args: { "p_q": string }; Returns: string[]
+                           },
 "search_works":
 { Args: { "p_category"?: string,"p_creator"?: string,"p_genre"?: string,"p_limit"?: number,"p_offset"?: number,"p_q"?: string,"p_sort"?: string,"p_tag"?: string,"p_year"?: number }; Returns: {
               "category": string,"cover_image_url": string,"id": string,"is_sample": boolean,"library_count": number,"original_title": string,"release_date": string,"review_count": number,"score_avg": number,"title": string,"total_count": number
@@ -776,6 +848,9 @@ isOneToOne: false
                            },
 "tag_slug":
 { Args: { "p_name": string }; Returns: string
+                           },
+"work_snapshot":
+{ Args: { "p_work_id": string }; Returns: Json
                            }
           }
           Enums: {

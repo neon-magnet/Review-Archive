@@ -60,3 +60,16 @@ export async function adminListTags(q: string | undefined) {
     reviews: (t.review_tags as unknown as Array<{ count: number }>)[0]?.count ?? 0,
   }));
 }
+
+export async function adminDuplicateCandidates(limit = 30) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_duplicate_candidates", { p_limit: limit });
+  if (error) throw new Error(`重複候補の取得に失敗しました: ${error.message}`);
+  return data ?? [];
+}
+
+/** URL・ID の文字列から作品 ID（UUID）を取り出す */
+export function extractWorkId(input: string | undefined): string | null {
+  const m = input?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  return m ? m[0].toLowerCase() : null;
+}

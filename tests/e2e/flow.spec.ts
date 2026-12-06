@@ -109,6 +109,15 @@ test("新規登録 → 作品登録 → レビュー（確認画面）→ ライ
   await page.getByRole("button", { name: "更新する" }).click();
   await expect(page.getByText("130 分")).toBeVisible();
 
+  // --- 編集履歴に変更前後の値が残る ---
+  await page.getByRole("link", { name: "編集履歴" }).click();
+  const history = page.getByTestId("work-history");
+  await expect(history.getByRole("listitem").first()).toContainText("編集");
+  const changed = history.getByRole("listitem").first().getByRole("row", { name: /上映時間/ });
+  await expect(changed).toContainText("123");
+  await expect(changed).toContainText("130");
+  await expect(history.getByRole("listitem").last()).toContainText("登録");
+
   await page.goto(reviewUrl);
   await page.getByRole("button", { name: "削除" }).click();
   await page.getByRole("button", { name: "削除する" }).click();
@@ -119,6 +128,24 @@ test("新規登録 → 作品登録 → レビュー（確認画面）→ ライ
   await expect(page).toHaveURL(/\/explore/);
   await page.goto(workUrl);
   await expect(page.getByText("ページが見つかりません")).toBeVisible();
+
+  // --- アカウント削除（ユーザー名の確認入力が必要） ---
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "アカウントを削除" }).click();
+  const confirmButton = page.getByRole("button", { name: "完全に削除する" });
+  await page.getByLabel(/確認のためユーザー名/).fill("wrong_name");
+  await expect(confirmButton).toBeDisabled();
+  await page.getByLabel(/確認のためユーザー名/).fill(username);
+  await confirmButton.click();
+  await expect(page).toHaveURL("/account-deleted");
+  await expect(page.locator("header").getByRole("link", { name: "ログイン" })).toBeVisible();
+  await page.goto(`/users/${username}`);
+  await expect(page.getByText("ページが見つかりません")).toBeVisible();
+  await page.goto("/login");
+  await page.getByLabel("メールアドレス").fill(`${username}@example.com`);
+  await page.getByLabel("パスワード").fill("password123");
+  await page.getByRole("button", { name: "ログイン" }).click();
+  await expect(page.getByText("メールアドレスまたはパスワードが正しくありません")).toBeVisible();
 });
 
 test("いいね・コメント・フォローで通知が届き、既読にできる", async ({ page }) => {
@@ -206,4 +233,82 @@ test("管理画面は管理者のみ利用できる", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "利用状況" })).toBeVisible();
   await page.goto("/admin/users");
   await expect(page.getByRole("link", { name: "蓮" })).toBeVisible();
+});
+
+test("通知はリロードせずにリアルタイムで届く", async ({ page, browser }) => {
+  await login(page, "demo@example.com");
+  await page.goto("/library");
+  const bell = page.locator("header").getByRole("link", { name: /^通知/ });
+  await expect(bell).toHaveAttribute("data-live", "true");
+  // 既存の未読を既読にしてから始める
+  await page.goto("/notifications");
+  const markAll = page.getByRole("button", { name: "すべて既読にする" });
+  if (await markAll.isEnabled()) await markAll.click();
+  await page.goto("/library");
+  await expect(bell).toHaveAttribute("aria-label", "通知");
+  await expect(bell).toHaveAttribute("data-live", "true");
+
+  const other = await browser.newPage();
+  await login(other, "ren@example.com");
+  await other.goto("/users/demo?tab=reviews");
+  const href = await other.getByTestId("review-card").first().locator('a[href^="/reviews/"]').first().getAttribute("href");
+  await other.goto(href!.replace(/#.*$/, ""));
+  const comment = `リアルタイム ${uniqueSuffix()}`;
+  await other.getByLabel("コメント", { exact: true }).fill(comment);
+  await other.getByRole("button", { name: "コメントする" }).click();
+  await expect(other.getByTestId("comment").filter({ hasText: comment })).toBeVisible();
+  await other.close();
+
+  // リロードしていないページの未読バッジとトーストが更新される
+  await expect(bell).toHaveAttribute("aria-label", /未読 1 件/, { timeout: 10_000 });
+  await expect(page.getByText("あなたのレビューにコメントがつきました")).toBeVisible();
+});
+
+test("管理者は重複作品を統合でき、旧 URL は統合先へ転送される", async ({ page }) => {
+  const id = uniqueSuffix();
+  await login(page, "demo@example.com");
+  const ids: string[] = [];
+  for (const title of [`統合先テスト ${id}`, `統合元テスト ${id}`]) {
+    await page.goto("/works/new");
+    await page.getByRole("tab", { name: "手動で登録する" }).click();
+    await page.getByLabel("カテゴリ").selectOption("novel");
+    await page.getByLabel("タイトル（正式名称）").fill(title);
+    await page.getByRole("button", { name: "登録する" }).click();
+    // 似たタイトルの警告が出た場合はそのまま登録する
+    const force = page.getByRole("button", { name: /このまま登録/ });
+    if (await force.isVisible().catch(() => false)) await force.click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    ids.push(new URL(page.url()).pathname.split("/").pop()!);
+  }
+  const [targetId, sourceId] = ids;
+
+  await page.goto("/admin/works");
+  await page.getByLabel("統合元（削除される作品）").fill(`http://localhost:3000/works/${sourceId}`);
+  await page.getByLabel("統合先（残す作品）").fill(targetId);
+  await page.getByRole("button", { name: "確認する" }).click();
+  const preview = page.getByRole("region", { name: "統合の確認" });
+  await expect(preview).toContainText(`統合元テスト ${id}`);
+  await preview.getByRole("button", { name: "統合する" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "統合する" }).click();
+  await expect(page).toHaveURL(`/works/${targetId}`);
+  await expect(page.getByText(`統合元テスト ${id}`).first()).toBeVisible(); // 別名として残る
+
+  await page.goto(`/works/${sourceId}`);
+  await expect(page).toHaveURL(`/works/${targetId}`);
+  await page.goto(`/works/${targetId}/history`);
+  await expect(page.getByTestId("work-history").getByRole("listitem").first()).toContainText(`「統合元テスト ${id}」を統合`);
+
+  // 後片付け
+  await page.goto(`/works/${targetId}`);
+  await page.getByRole("button", { name: "削除" }).last().click();
+  await page.getByRole("button", { name: "削除する" }).click();
+  await expect(page).toHaveURL(/\/explore/);
+});
+
+test("検索はひらがな・半角カナの表記ゆれを吸収する", async ({ page }) => {
+  await page.goto("/explore?q=" + encodeURIComponent("ろーぐ"));
+  await expect(page.getByRole("link", { name: /ネオン・ローグ/ }).first()).toBeVisible();
+  await page.goto("/explore?q=" + encodeURIComponent("ﾈｵﾝ"));
+  await expect(page.getByRole("link", { name: /ネオン・ローグ/ }).first()).toBeVisible();
+  await expect(page.getByLabel("並び替え")).toHaveValue("relevance");
 });

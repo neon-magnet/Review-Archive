@@ -3,7 +3,8 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_CATEGORIES, PAGE_SIZE, type CategoryInfo, type RankingKind, type RankingPeriod, type WorkSort } from "@/lib/constants";
 import { sanitizeSearchQuery } from "@/lib/utils";
-import { PROFILE_SUMMARY_COLUMNS, type Genre, type Paginated, type WorkCardData, type WorkDetail } from "./types";
+import type { WorkSnapshot } from "@/lib/work-diff";
+import { PROFILE_SUMMARY_COLUMNS, type Genre, type ProfileSummary, type Paginated, type WorkCardData, type WorkDetail } from "./types";
 
 export type WorkSearchParams = {
   q?: string;
@@ -240,4 +241,55 @@ export async function getPopularByCategory(categories: CategoryInfo[], perCatego
       works: (await searchWorks({ category: c.code, sort: "popular", pageSize: perCategory })).items,
     })),
   );
+}
+
+export type WorkRevision = {
+  id: string;
+  action: "create" | "update" | "merge";
+  note: string | null;
+  created_at: string;
+  snapshot: WorkSnapshot;
+  editor: ProfileSummary | null;
+};
+
+/** 作品の編集履歴（新しい順） */
+export async function getWorkRevisions(workId: string, limit = 50): Promise<WorkRevision[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("work_revisions")
+    .select(`id, action, note, created_at, snapshot, editor:profiles!work_revisions_editor_id_fkey(${PROFILE_SUMMARY_COLUMNS})`)
+    .eq("work_id", workId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`編集履歴の取得に失敗しました: ${error.message}`);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    action: r.action as WorkRevision["action"],
+    note: r.note,
+    created_at: r.created_at,
+    snapshot: (r.snapshot ?? {}) as WorkSnapshot,
+    editor: r.editor ?? null,
+  }));
+}
+
+/** 統合された作品の旧 ID → 統合先 ID */
+export async function getWorkRedirect(id: string): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("work_redirects").select("target_id").eq("source_id", id).maybeSingle();
+  return data?.target_id ?? null;
+}
+
+/** 統合先に転送されている旧作品（作品ページ・管理画面で表示） */
+export async function listWorkRedirects(params: { targetId?: string; limit?: number } = {}) {
+  const supabase = await createClient();
+  let query = supabase
+    .from("work_redirects")
+    .select("source_id, source_title, merged_at, target:works!work_redirects_target_id_fkey(id, title, category)")
+    .order("merged_at", { ascending: false })
+    .limit(params.limit ?? 20);
+  if (params.targetId) query = query.eq("target_id", params.targetId);
+  const { data, error } = await query;
+  if (error) throw new Error(`統合履歴の取得に失敗しました: ${error.message}`);
+  return data ?? [];
 }
