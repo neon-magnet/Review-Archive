@@ -118,20 +118,34 @@ tests/
 
 ## セットアップ
 
-前提: Node.js 20+、Docker（ローカル Supabase 用）
+このプロジェクトは、**データベースサーバーを Docker で自分のパソコン上に立てて使う**構成を標準にしています。
+`npm run db:start` で PostgreSQL 17 と認証・ストレージ・リアルタイムなどの周辺サービスがコンテナとして起動し、アプリはそこに接続します。
+DB に直接つないで SQL を学ぶ方法（psql・GUI の接続情報、練習問題、マイグレーション、バックアップ）は **[docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md)** を参照してください。
+
+前提: Node.js 20+、Docker（Windows / Mac は Docker Desktop を起動しておく）
 
 ```bash
 npm install
 
-# ローカル Supabase を起動（マイグレーションと seed が適用される）
-npx supabase start
+# DB サーバー（Docker コンテナ）を起動。初回はマイグレーションと seed が適用される
+npm run db:start
 
 # 出力された API URL と Publishable key を設定（外部 API キーは任意）
+# あとから確認するときは npm run db:status
 cp .env.example .env.local
 
 npm run dev
 # → http://localhost:3000
 ```
+
+| 接続先 | URL |
+| --- | --- |
+| アプリ | http://localhost:3000 |
+| PostgreSQL（psql・GUI クライアント） | `127.0.0.1:54322`（ユーザー / パスワード: `postgres` / `postgres`）。`npm run db:psql` でも接続可 |
+| DB 管理画面（Supabase Studio） | http://127.0.0.1:54323 |
+| 送信メールの確認（Mailpit） | http://127.0.0.1:54324 |
+
+作業を終えるときは `npm run db:stop`（データはボリュームに残り、次回の `db:start` で引き継がれます）。
 
 デモアカウント（seed、パスワードはすべて `password123`）: `demo@example.com`（管理者）、`aoi` `ren` `mio` `kaito` `sora` `yuki`、`hina`（非公開プロフィール）。いずれも `@example.com`。
 
@@ -154,7 +168,7 @@ npm run dev
 
 クライアントシークレットは Supabase 側にのみ置き、アプリのコード・クライアントには渡しません。OAuth で登録したユーザーのユーザー名は `user_xxxxxxxxxx` 形式で自動作成され、設定画面から変更できます。
 
-### 本番（Supabase Cloud + Vercel など）へのデプロイ
+### （任意）インターネットに公開する場合: Supabase Cloud + Vercel など
 
 ```bash
 npx supabase link --project-ref <project-ref>
@@ -175,5 +189,9 @@ npx supabase db push          # マイグレーション適用（seed は適用�
 | `npm test` | ユニットテスト（Vitest） |
 | `npm run test:integration` | RLS・トリガー・RPC・検索・Realtime の統合テスト（ローカル Supabase と `.env.local` が必要。Realtime が起動していない場合その項目はスキップ） |
 | `npm run test:e2e` | E2E テスト（Playwright。ローカル Supabase + `npm run build` 済みであること。データを書き込むため実行前に `npm run db:reset` を推奨） |
+| `npm run db:start` / `db:stop` | DB サーバー（Docker コンテナ）の起動 / 停止（停止してもデータは残る） |
+| `npm run db:status` | 接続 URL・キーの表示 |
+| `npm run db:psql` | コンテナ内の psql で DB に接続（psql のインストール不要） |
+| `npm run db:backup` | データを `backups/data.sql` に書き出し（復元方法は docs/DATABASE_GUIDE.md） |
 | `npm run db:reset` | DB を初期化して seed を再投入 |
 | `npm run db:types` | DB 型を再生成 |
