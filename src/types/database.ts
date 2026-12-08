@@ -445,14 +445,14 @@ isOneToOne: false
                   ]
                 },"reviews": {
                   Row: {
-                    "body": string,"comment_count": number,"created_at": string,"id": string,"is_spoiler": boolean,"like_count": number,"overall_score": number | null,"published_at": string | null,"status": Database["public"]['Enums']["review_status"],"title": string | null,"updated_at": string,"user_id": string,"work_id": string
+                    "body": string,"comment_count": number,"created_at": string,"id": string,"is_spoiler": boolean,"like_count": number,"overall_score": number | null,"progress_point": number | null,"published_at": string | null,"status": Database["public"]['Enums']["review_status"],"title": string | null,"updated_at": string,"user_id": string,"work_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"comment_count"?: number,"created_at"?: string,"id"?: string,"is_spoiler"?: boolean,"like_count"?: number,"overall_score"?: number | null,"published_at"?: string | null,"status"?: Database["public"]['Enums']["review_status"],"title"?: string | null,"updated_at"?: string,"user_id": string,"work_id": string
+                    "body"?: string,"comment_count"?: number,"created_at"?: string,"id"?: string,"is_spoiler"?: boolean,"like_count"?: number,"overall_score"?: number | null,"progress_point"?: number | null,"published_at"?: string | null,"status"?: Database["public"]['Enums']["review_status"],"title"?: string | null,"updated_at"?: string,"user_id": string,"work_id": string
                   }
                   Update: {
-                    "body"?: string,"comment_count"?: number,"created_at"?: string,"id"?: string,"is_spoiler"?: boolean,"like_count"?: number,"overall_score"?: number | null,"published_at"?: string | null,"status"?: Database["public"]['Enums']["review_status"],"title"?: string | null,"updated_at"?: string,"user_id"?: string,"work_id"?: string
+                    "body"?: string,"comment_count"?: number,"created_at"?: string,"id"?: string,"is_spoiler"?: boolean,"like_count"?: number,"overall_score"?: number | null,"progress_point"?: number | null,"published_at"?: string | null,"status"?: Database["public"]['Enums']["review_status"],"title"?: string | null,"updated_at"?: string,"user_id"?: string,"work_id"?: string
                   }
                   Relationships: [
                     {
@@ -608,6 +608,38 @@ isOneToOne: false
     },{
       foreignKeyName: "work_redirects_target_id_fkey"
       columns: ["target_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"work_relations": {
+                  Row: {
+                    "continuation": string | null,"coverage": string | null,"created_at": string,"created_by": string | null,"from_work_id": string,"id": string,"to_work_id": string,"type": Database["public"]['Enums']["work_relation_type"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "continuation"?: string | null,"coverage"?: string | null,"created_at"?: string,"created_by"?: string | null,"from_work_id": string,"id"?: string,"to_work_id": string,"type": Database["public"]['Enums']["work_relation_type"],"updated_at"?: string
+                  }
+                  Update: {
+                    "continuation"?: string | null,"coverage"?: string | null,"created_at"?: string,"created_by"?: string | null,"from_work_id"?: string,"id"?: string,"to_work_id"?: string,"type"?: Database["public"]['Enums']["work_relation_type"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_relations_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_relations_from_work_id_fkey"
+      columns: ["from_work_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_relations_to_work_id_fkey"
+      columns: ["to_work_id"]
 isOneToOne: false
       referencedRelation: "works"
       referencedColumns: ["id"]
@@ -770,6 +802,11 @@ isOneToOne: false
               "category": string,"id": string,"release_date": string,"similarity": number,"title": string
             }[]
                            },
+"franchise_rating_comparison":
+{ Args: { "p_work_id": string }; Returns: {
+              "both_count": number,"both_from_avg": number,"both_to_avg": number,"from_only_avg": number,"from_only_count": number,"from_work_id": string,"relation_id": string,"to_only_avg": number,"to_only_count": number,"to_work_id": string
+            }[]
+                           },
 "get_community_stats":
 { Args: { "p_from"?: string }; Returns: Json
                            },
@@ -793,6 +830,11 @@ isOneToOne: false
                            },
 "get_user_year_summary":
 { Args: { "p_user": string,"p_year": number }; Returns: Json
+                           },
+"get_work_franchise":
+{ Args: { "p_max_depth"?: number,"p_work_id": string }; Returns: {
+              "depth": number,"path": (string)[],"work_id": string
+            }[]
                            },
 "is_active_user":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -857,7 +899,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "activity_type": "added"|"started"|"progress"|"completed"|"on_hold"|"replanned"|"dropped"|"note","library_status": "planned"|"in_progress"|"completed"|"on_hold"|"replanned"|"dropped","notification_type": "follow"|"review_like"|"review_comment"|"comment_reply"|"system","report_status": "open"|"resolved"|"dismissed","report_target": "review"|"comment"|"user"|"work","review_status": "draft"|"published"|"private","user_role": "user"|"admin","work_status": "completed"|"ongoing"|"unknown"
+            "activity_type": "added"|"started"|"progress"|"completed"|"on_hold"|"replanned"|"dropped"|"note","library_status": "planned"|"in_progress"|"completed"|"on_hold"|"replanned"|"dropped","notification_type": "follow"|"review_like"|"review_comment"|"comment_reply"|"system","report_status": "open"|"resolved"|"dismissed","report_target": "review"|"comment"|"user"|"work","review_status": "draft"|"published"|"private","user_role": "user"|"admin","work_relation_type": "adaptation"|"sequel"|"spin_off"|"remake"|"related","work_status": "completed"|"ongoing"|"unknown"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -977,7 +1019,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "activity_type": ["added", "started", "progress", "completed", "on_hold", "replanned", "dropped", "note"],"library_status": ["planned", "in_progress", "completed", "on_hold", "replanned", "dropped"],"notification_type": ["follow", "review_like", "review_comment", "comment_reply", "system"],"report_status": ["open", "resolved", "dismissed"],"report_target": ["review", "comment", "user", "work"],"review_status": ["draft", "published", "private"],"user_role": ["user", "admin"],"work_status": ["completed", "ongoing", "unknown"]
+            "activity_type": ["added", "started", "progress", "completed", "on_hold", "replanned", "dropped", "note"],"library_status": ["planned", "in_progress", "completed", "on_hold", "replanned", "dropped"],"notification_type": ["follow", "review_like", "review_comment", "comment_reply", "system"],"report_status": ["open", "resolved", "dismissed"],"report_target": ["review", "comment", "user", "work"],"review_status": ["draft", "published", "private"],"user_role": ["user", "admin"],"work_relation_type": ["adaptation", "sequel", "spin_off", "remake", "related"],"work_status": ["completed", "ongoing", "unknown"]
           }
         }
 } as const

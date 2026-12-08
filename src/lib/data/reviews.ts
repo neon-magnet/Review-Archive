@@ -3,9 +3,11 @@ import { cache } from "react";
 import { createClient, type ServerSupabaseClient } from "@/lib/supabase/server";
 import { PAGE_SIZE, type ReviewSort } from "@/lib/constants";
 import { hasInlineSpoiler, toPlainText } from "@/lib/markdown";
+import { formatProgressPoint, progressGate, type ViewerProgress } from "@/lib/progress-gate";
+import { listCategories } from "./works";
 import { PROFILE_SUMMARY_COLUMNS, type CommentWithAuthor, type Paginated, type ReviewDetail, type ReviewListItem } from "./types";
 
-const REVIEW_LIST_SELECT = `id, user_id, work_id, title, body, overall_score, is_spoiler, status, like_count, comment_count,
+const REVIEW_LIST_SELECT = `id, user_id, work_id, title, body, overall_score, is_spoiler, progress_point, status, like_count, comment_count,
   published_at, created_at, updated_at,
   author:profiles!reviews_user_id_fkey(${PROFILE_SUMMARY_COLUMNS}),
   work:works!inner(id, title, category, cover_image_url, is_sample)`;
@@ -18,6 +20,7 @@ type ReviewRow = {
   body: string;
   overall_score: number | null;
   is_spoiler: boolean;
+  progress_point: number | null;
   status: ReviewListItem["status"];
   like_count: number;
   comment_count: number;
@@ -28,15 +31,55 @@ type ReviewRow = {
   work: ReviewListItem["work"] | null;
 };
 
-function toListItem(row: ReviewRow, liked: Set<string>): ReviewListItem {
+/** 一覧・詳細の表示に必要な閲覧者ごとの情報（いいね済み・作品ごとの進捗・カテゴリの進捗単位） */
+type ListContext = {
+  viewerId: string | null;
+  liked: Set<string>;
+  progress: Map<string, ViewerProgress>;
+  units: Map<string, string | null>;
+};
+
+async function listContext(supabase: ServerSupabaseClient, viewerId: string | null | undefined, rows: ReviewRow[], liked?: Set<string>): Promise<ListContext> {
+  const ids = rows.map((r) => r.id);
+  const workIds = [...new Set(rows.filter((r) => r.progress_point != null && r.user_id !== viewerId).map((r) => r.work_id))];
+  const [likedIds, progress, categories] = await Promise.all([
+    liked ?? likedSet(supabase, viewerId, ids),
+    viewerProgressMap(supabase, viewerId, workIds),
+    listCategories(),
+  ]);
+  return { viewerId: viewerId ?? null, liked: likedIds, progress, units: new Map(categories.map((c) => [c.code, c.progress_unit])) };
+}
+
+/** 閲覧者のライブラリでの進捗（時点付きレビューがある作品のみ取得する） */
+async function viewerProgressMap(supabase: ServerSupabaseClient, viewerId: string | null | undefined, workIds: string[]) {
+  const map = new Map<string, ViewerProgress>();
+  if (!viewerId || workIds.length === 0) return map;
+  const { data } = await supabase.from("library_items").select("work_id, status, progress_current").eq("user_id", viewerId).in("work_id", workIds);
+  for (const item of data ?? []) map.set(item.work_id, { status: item.status, progress_current: item.progress_current });
+  return map;
+}
+
+function toListItem(row: ReviewRow, ctx: ListContext): ReviewListItem {
+  const unit = ctx.units.get(row.work!.category) ?? null;
+  const gate = progressGate({
+    progressPoint: row.progress_point,
+    progressUnit: unit,
+    isSpoiler: row.is_spoiler,
+    isOwner: !!ctx.viewerId && row.user_id === ctx.viewerId,
+    viewer: ctx.progress.get(row.work_id) ?? null,
+  });
+  const progressHidden = gate.hidden && gate.reason === "progress";
   return {
     id: row.id,
     title: row.title,
-    // ネタバレレビューは一覧に本文を出さない
-    excerpt: row.is_spoiler ? "" : toPlainText(row.body, 160),
+    // ネタバレレビュー・閲覧者の進捗より先の時点のレビューは一覧に本文を出さない
+    excerpt: row.is_spoiler || progressHidden ? "" : toPlainText(row.body, 160),
     overall_score: row.overall_score,
     is_spoiler: row.is_spoiler,
     has_inline_spoiler: hasInlineSpoiler(row.body),
+    progress_point: unit ? row.progress_point : null,
+    progress_label: formatProgressPoint(row.progress_point, unit),
+    gate,
     status: row.status,
     like_count: row.like_count,
     comment_count: row.comment_count,
@@ -45,7 +88,7 @@ function toListItem(row: ReviewRow, liked: Set<string>): ReviewListItem {
     updated_at: row.updated_at,
     author: row.author!,
     work: row.work!,
-    liked_by_me: liked.has(row.id),
+    liked_by_me: ctx.liked.has(row.id),
   };
 }
 
@@ -119,12 +162,12 @@ export async function listReviews(params: ReviewListParams): Promise<Paginated<R
   const { data, count, error } = await query;
   if (error) throw new Error(`レビューの取得に失敗しました: ${error.message}`);
   const rows = (data ?? []).filter((r) => r.author && r.work) as ReviewRow[];
-  const liked = await likedSet(supabase, params.viewerId, rows.map((r) => r.id));
-  return { items: rows.map((r) => toListItem(r, liked)), total: count ?? 0, page, pageSize };
+  const ctx = await listContext(supabase, params.viewerId, rows);
+  return { items: rows.map((r) => toListItem(r, ctx)), total: count ?? 0, page, pageSize };
 }
 
 /** いいねしたレビュー一覧（いいねした順） */
-export async function listLikedReviews(userId: string, page = 1, pageSize = PAGE_SIZE): Promise<Paginated<ReviewListItem>> {
+export async function listLikedReviews(userId: string, page = 1, pageSize = PAGE_SIZE, viewerId?: string | null): Promise<Paginated<ReviewListItem>> {
   const supabase = await createClient();
   const { data: likes, count } = await supabase
     .from("review_likes")
@@ -135,10 +178,13 @@ export async function listLikedReviews(userId: string, page = 1, pageSize = PAGE
   const ids = (likes ?? []).map((l) => l.review_id);
   if (ids.length === 0) return { items: [], total: count ?? 0, page, pageSize };
   const { data } = await supabase.from("reviews").select(REVIEW_LIST_SELECT).in("id", ids);
-  const byId = new Map(((data ?? []) as ReviewRow[]).filter((r) => r.author && r.work).map((r) => [r.id, r]));
-  const liked = new Set(ids);
+  const rows = ((data ?? []) as ReviewRow[]).filter((r) => r.author && r.work);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  // 自分のいいね一覧なら全件いいね済み。他人のいいね一覧は閲覧者自身のいいねで判定する
+  const viewer = viewerId === undefined ? userId : viewerId;
+  const ctx = await listContext(supabase, viewer, rows, viewer === userId ? new Set(ids) : undefined);
   return {
-    items: ids.flatMap((id) => (byId.has(id) ? [toListItem(byId.get(id)!, liked)] : [])),
+    items: ids.flatMap((id) => (byId.has(id) ? [toListItem(byId.get(id)!, ctx)] : [])),
     total: count ?? 0,
     page,
     pageSize,
@@ -161,7 +207,7 @@ export const getReview = cache(async (id: string, viewerId?: string | null): Pro
   if (error) throw new Error(`レビューの取得に失敗しました: ${error.message}`);
   if (!data || !data.author || !data.work) return null;
 
-  const liked = await likedSet(supabase, viewerId, [data.id]);
+  const ctx = await listContext(supabase, viewerId, [data as ReviewRow]);
   const images = [...(data.review_images ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   // 非公開バケットのため、閲覧権限を確認したうえで署名付き URL を発行する（Storage の RLS で再確認される）
   let signed: Array<{ path: string | null; signedUrl: string | null }> = [];
@@ -173,7 +219,7 @@ export const getReview = cache(async (id: string, viewerId?: string | null): Pro
   }
 
   return {
-    ...toListItem(data as ReviewRow, liked),
+    ...toListItem(data as ReviewRow, ctx),
     body: data.body,
     user_id: data.user_id,
     work_id: data.work_id,

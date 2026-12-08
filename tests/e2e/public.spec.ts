@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openWorkByTitle } from "./helpers";
 
 test.describe("未ログインでの閲覧", () => {
   test("トップページの各セクションが表示される", async ({ page }) => {
@@ -55,6 +56,34 @@ test.describe("未ログインでの閲覧", () => {
     await expect(page).toHaveURL(/tab=library/);
     await page.goto("/users/hina");
     await expect(page.getByText("このプロフィールは非公開です")).toBeVisible();
+  });
+
+  test("原作とアニメ化が関連付けられ、続きの案内と評価の比較が表示される", async ({ page }) => {
+    await openWorkByTitle(page, "星降る図書館の司書");
+    const section = page.getByTestId("franchise-section");
+    await expect(section.getByTestId("work-card").getByRole("link", { name: "星降る図書館の司書（TVアニメ）", exact: true })).toBeVisible();
+    await expect(section.getByText("アニメ化", { exact: true })).toBeVisible();
+    await expect(section.getByTestId("continuation-guide")).toContainText("原作1〜5巻に相当（全12話）");
+    await expect(section.getByTestId("continuation-guide")).toContainText("続きは原作6巻から");
+
+    await section.getByRole("link", { name: "関係図と評価の比較" }).click();
+    const card = page.getByTestId("relation-card");
+    await expect(card.getByText("「星降る図書館の司書（TVアニメ）」は「星降る図書館の司書」のアニメ化")).toBeVisible();
+    await expect(card.getByRole("row", { name: /両方を評価/ })).toBeVisible();
+    await expect(card.getByTestId("comparison-summary")).toContainText("両方を評価した");
+    // 未ログインでは関連付けフォームは出ない
+    await expect(page.getByTestId("relation-editor")).toHaveCount(0);
+
+    // アニメ側から見ると「原作」
+    await openWorkByTitle(page, "星降る図書館の司書（TVアニメ）");
+    await expect(page.getByTestId("franchise-section").getByText("原作", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("continuation-guide")).toContainText("続きは原作6巻から");
+  });
+
+  test("未ログインでは時点付きレビューも本文を表示し、時点のバッジを付ける", async ({ page }) => {
+    await openWorkByTitle(page, "星降る図書館の司書（TVアニメ）");
+    await expect(page.getByTestId("progress-badge").filter({ hasText: "4話時点の感想" })).toBeVisible();
+    await expect(page.getByTestId("progress-hidden")).toHaveCount(0);
   });
 
   test("旧 URL はリダイレクトされる", async ({ page }) => {

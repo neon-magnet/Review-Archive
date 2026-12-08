@@ -407,3 +407,26 @@ insert into public.work_revisions (work_id, editor_id, action, snapshot, created
 select w.id, w.created_by, 'create', public.work_snapshot(w.id), w.created_at
 from public.works w
 where not exists (select 1 from public.work_revisions r where r.work_id = w.id);
+
+-- メディアミックスの作品関係（サンプル）: 「from は to の <type>」
+insert into public.work_relations (from_work_id, to_work_id, type, coverage, continuation, created_by)
+select a.id, m.id, 'adaptation', '原作1〜5巻に相当（全12話）', '続きは原作6巻から', a.created_by
+from public.works a, public.works m
+where a.title = '星降る図書館の司書（TVアニメ）' and m.title = '星降る図書館の司書';
+insert into public.work_relations (from_work_id, to_work_id, type, coverage, continuation, created_by)
+select f.id, t.id, 'sequel', 'TVシリーズ最終話（第24話）の後の物語', null, f.created_by
+from public.works f, public.works t
+where f.title = '劇場版 蒼穹のレゾナンス -約束の空-' and t.title = '蒼穹のレゾナンス';
+
+-- 進捗連動のネタバレ回避（サンプル）: 途中時点の感想と、視聴途中のユーザー
+update public.reviews r set progress_point = v.point
+from (values ('hina', '星降る図書館の司書（TVアニメ）', 10), ('yuki', '星降る図書館の司書（TVアニメ）', 4),
+             ('ren', '星降る図書館の司書', 3), ('sora', '蒼穹のレゾナンス', 12)) as v(username, title, point),
+     public.profiles p, public.works w
+where p.username = v.username and w.title = v.title and r.user_id = p.id and r.work_id = w.id;
+-- kaito は TVアニメを 3 話まで視聴中（3 話より先の時点の感想は伏せて表示される）
+insert into public.library_items (user_id, work_id, status, progress_current, progress_total)
+select p.id, w.id, 'in_progress', 3, 12
+from public.profiles p, public.works w
+where p.username = 'kaito' and w.title = '星降る図書館の司書（TVアニメ）'
+on conflict (user_id, work_id) do update set status = 'in_progress', progress_current = 3, progress_total = 12, completed_at = null;

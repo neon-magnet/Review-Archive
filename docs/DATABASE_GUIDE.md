@@ -97,6 +97,8 @@ http://127.0.0.1:54323 を開くと、テーブルの中身の閲覧や SQL エ�
 | `…001000_account_deletion.sql` | アカウント削除 |
 | `…001100_realtime_notifications.sql` | 通知のリアルタイム配信 |
 | `…001200_work_revision_restore.sql` | 作品を過去の版に戻す |
+| `…001300_media_mix_relations.sql` | 作品関係（原作・メディア化・続編など）、再帰 CTE でシリーズを求める関数、評価の比較 |
+| `…001400_review_progress_point.sql` | レビューの「何話・何巻時点の感想か」（`reviews.progress_point`） |
 
 テーブル同士の関係は `docs/IMPLEMENTATION_PLAN.md` の ER 図を参照してください。
 
@@ -206,6 +208,55 @@ select title from works where search_text &@~ public.search_normalize('ろーぐ
 ```sql
 select title from public.search_works(p_q => 'ﾈｵﾝ', p_sort => 'relevance');
 ```
+
+### 5-8. 再帰 CTE: シリーズ（つながっている作品）をすべてたどる
+
+`work_relations` の 1 行は「from は to の <type>」（例: TVアニメ は 原作漫画 の adaptation）です。
+関係を向きを無視してたどると、原作 → アニメ → 劇場版 → … のようにシリーズ全体が求まります。
+
+```sql
+with recursive walk (work_id, depth, path) as (
+  -- 非再帰項: 起点の作品
+  select id, 0, array[id] from works where title = '星降る図書館の司書'
+  union all
+  -- 再帰項: 1 辺ずつ進む。path に通った作品を記録し、同じ作品に戻らない（循環の防止）
+  select n.next_id, walk.depth + 1, walk.path || n.next_id
+  from walk
+  cross join lateral (
+    select r.to_work_id as next_id from work_relations r where r.from_work_id = walk.work_id
+    union all
+    select r.from_work_id from work_relations r where r.to_work_id = walk.work_id
+  ) n
+  where walk.depth < 6 and n.next_id <> all (walk.path)
+)
+select w.title, walk.depth from walk join works w on w.id = walk.work_id order by walk.depth;
+```
+
+アプリではこれを関数 `get_work_franchise(作品ID, 最大深さ)` にまとめています。
+`path` の代わりに PostgreSQL 14 以降の `CYCLE` 句（`cycle work_id set is_cycle using path`）でも循環を検出できます。
+試しに関係を 1 本足して循環を作り、それでも無限ループにならないことを確かめてみてください。
+
+### 5-9. FULL OUTER JOIN と FILTER: 原作ファンとアニメファンの評価の差
+
+```sql
+-- 原作とアニメの両方を評価した人・片方だけの人の平均点
+with a as (select user_id, overall_score s from reviews r join works w on w.id = r.work_id
+           where w.title = '星降る図書館の司書（TVアニメ）' and r.status = 'published'),
+     m as (select user_id, overall_score s from reviews r join works w on w.id = r.work_id
+           where w.title = '星降る図書館の司書' and r.status = 'published')
+select
+  count(*) filter (where a.s is not null and m.s is not null) as both_count,
+  round(avg(a.s) filter (where m.s is not null), 2)          as both_anime_avg,
+  round(avg(m.s) filter (where a.s is not null), 2)          as both_manga_avg,
+  round(avg(a.s) filter (where m.s is null), 2)              as anime_only_avg,
+  round(avg(m.s) filter (where a.s is null), 2)              as manga_only_avg
+from a full outer join m using (user_id);
+```
+
+アプリの `franchise_rating_comparison()` は security invoker なので、`reviews` の RLS がそのまま効き、
+閲覧者が見られる公開レビューだけで集計されます（非公開プロフィールのレビューは他人の集計に入りません）。
+psql の `postgres` ユーザーは RLS を通らないため、上のクエリでは非公開プロフィール（hina）の分も数えられ、
+画面（未ログイン）より「両方を評価」の人数が 1 人多くなります。5-6 の方法で `anon` に切り替えて比べてみてください。
 
 ## 6. スキーマを変更する流れ
 

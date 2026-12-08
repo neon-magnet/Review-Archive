@@ -38,6 +38,7 @@ export function ReviewForm({
   existingImages = [],
   serverUpdatedAt,
   allowDraft = true,
+  progressUnit = null,
 }: {
   workId: string;
   workTitle: string;
@@ -48,6 +49,8 @@ export function ReviewForm({
   serverUpdatedAt?: string;
   /** 公開済み・非公開のレビューを編集するときは下書きに戻せないようにする */
   allowDraft?: boolean;
+  /** 作品カテゴリの進捗単位（話・巻など）。null（映画など）の場合は時点の入力欄を出さない */
+  progressUnit?: string | null;
 }) {
   const router = useRouter();
   const storageKey = `review-autosave:${userId}:${workId}`;
@@ -59,6 +62,7 @@ export function ReviewForm({
       title: "",
       body: "",
       is_spoiler: false,
+      progress_point: null,
       tags: "",
       status: "published",
       ...defaultValues,
@@ -235,6 +239,7 @@ export function ReviewForm({
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <span>ネタバレ: {values.is_spoiler ? "あり" : "なし"}</span>
+            {progressUnit && <span>時点: {values.progress_point ? `${values.progress_point}${progressUnit}時点` : "最後まで"}</span>}
             <span>公開設定: {REVIEW_STATUS_LABELS[values.status ?? "published"]}</span>
             <span>タグ: {splitList(values.tags).map((t) => `#${t}`).join(" ") || "なし"}</span>
             <span>画像: {images.length + files.length} 枚</span>
@@ -352,6 +357,28 @@ export function ReviewForm({
           <p className="text-xs text-muted-foreground">一覧では本文が隠され、詳細ページでも操作するまで本文が表示されません。</p>
         </div>
       </div>
+
+      {progressUnit && (
+        <FormField
+          id="progress_point"
+          label={`何${progressUnit}時点の感想か（任意）`}
+          error={errors.progress_point?.message}
+          description={`途中までの感想なら、その時点（例: 7${progressUnit}）を入力してください。まだそこまで進んでいない人には本文が伏せて表示されます。最後までの感想なら空欄にします。`}
+        >
+          <div className="flex max-w-48 items-center gap-2">
+            <Input
+              id="progress_point"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={1000000}
+              aria-invalid={!!errors.progress_point}
+              {...register("progress_point", { setValueAs: (v) => (v === "" || v == null ? null : Number(v)) })}
+            />
+            <span className="text-sm text-muted-foreground">{progressUnit}</span>
+          </div>
+        </FormField>
+      )}
 
       <FormField id="tags" label="タグ" error={errors.tags?.message} description="カンマ区切りで 10 個まで（例: 泣ける, 考察）">
         <Input id="tags" placeholder="泣ける, 考察" {...register("tags")} />

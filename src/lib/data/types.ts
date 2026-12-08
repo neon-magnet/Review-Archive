@@ -54,6 +54,8 @@ export type WorkDetail = Work & {
   creator: ProfileSummary | null;
 };
 
+import type { GateResult } from "@/lib/progress-gate";
+
 export type ReviewListItem = {
   id: string;
   title: string | null;
@@ -61,6 +63,12 @@ export type ReviewListItem = {
   overall_score: number | null;
   is_spoiler: boolean;
   has_inline_spoiler: boolean;
+  /** 何話・何巻時点の感想か（単位のないカテゴリでは null） */
+  progress_point: number | null;
+  /** 「7話」のような表記 */
+  progress_label: string | null;
+  /** 閲覧者に対して本文を伏せるか（進捗・ネタバレ指定。サーバー側で判定） */
+  gate: GateResult;
   status: ReviewStatus;
   like_count: number;
   comment_count: number;

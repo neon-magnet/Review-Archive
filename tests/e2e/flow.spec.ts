@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, logout, uniqueSuffix } from "./helpers";
+import { login, logout, openWorkByTitle, uniqueSuffix } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -338,4 +338,56 @@ test("自分のデータを JSON・CSV でダウンロードできる", async ({
   const csv = await (await page.request.get("/api/me/export?format=csv&type=reviews")).text();
   expect(csv.startsWith("\uFEFF作品,カテゴリ,総合評価")).toBe(true);
   expect((await page.request.get("/api/me/export?format=xml")).status()).toBe(400);
+});
+
+test("視聴途中のユーザーには、自分の進捗より先の時点のレビューが伏せて表示される", async ({ page }) => {
+  // シード: kaito は TVアニメを 3 話まで視聴中、yuki は 4 話時点の感想を公開している
+  await login(page, "kaito@example.com");
+  const workId = await openWorkByTitle(page, "星降る図書館の司書（TVアニメ）");
+  const card = page.getByTestId("review-card").filter({ has: page.getByTestId("progress-badge").filter({ hasText: "4話時点の感想" }) });
+  await expect(card.getByTestId("progress-hidden")).toContainText("あなたの進捗（3話）より先の内容（4話時点）を含むため伏せています");
+
+  await card.getByRole("link", { name: "レビューを開く" }).click();
+  const gate = page.getByTestId("spoiler-gate");
+  await expect(gate).toContainText("あなたの進捗（3話）より先の内容（4話時点）を含むため伏せています");
+  await gate.getByRole("button", { name: "ネタバレを表示する" }).click();
+  await expect(page.getByTestId("spoiler-gate")).toHaveCount(0);
+
+  // レビューを書くときは、ライブラリの進捗が「何話時点の感想か」の初期値になる
+  await page.goto(`/reviews/new?work=${workId}`);
+  await expect(page.getByLabel("何話時点の感想か（任意）")).toHaveValue("3");
+  // 映画（進捗の単位がないカテゴリ）には入力欄を出さない
+  await openWorkByTitle(page, "雨音のワルツ");
+  const movieId = new URL(page.url()).pathname.split("/").pop()!;
+  await page.goto(`/reviews/new?work=${movieId}`);
+  await expect(page.getByText("総合評価").first()).toBeVisible();
+  await expect(page.getByLabel(/時点の感想か/)).toHaveCount(0);
+});
+
+test("作品の登録者（管理者）は作品を関連付け・解除できる", async ({ page }) => {
+  await login(page, "demo@example.com");
+  const workId = await openWorkByTitle(page, "ゼロ・フロンティア");
+  await page.goto(`/works/${workId}/franchise`);
+  await expect(page.getByText("関連付けられた作品はまだありません")).toBeVisible();
+
+  const editor = page.getByTestId("relation-editor");
+  await editor.getByLabel("関連付ける作品").fill("ネオン・ローグ");
+  await editor.getByRole("button", { name: "検索" }).click();
+  await editor.getByRole("button", { name: /ネオン・ローグ/ }).click();
+  await editor.getByLabel("関係").selectOption("adaptation");
+  await editor.getByLabel("向き").selectOption("other_is");
+  await expect(editor.getByTestId("relation-preview")).toHaveText("「ネオン・ローグ」は「ゼロ・フロンティア」のメディア化");
+  await editor.getByRole("button", { name: "関連付ける" }).click();
+  await expect(page.getByText("「ネオン・ローグ」は「ゼロ・フロンティア」のゲーム化")).toBeVisible();
+
+  // 作品ページのシリーズ欄に「ゲーム化」として表示される
+  await page.goto(`/works/${workId}`);
+  const section = page.getByTestId("franchise-section");
+  await expect(section.getByTestId("work-card").getByRole("link", { name: "ネオン・ローグ", exact: true })).toBeVisible();
+  await expect(section.getByText("ゲーム化", { exact: true })).toBeVisible();
+
+  // 解除すると元に戻る
+  await page.goto(`/works/${workId}/franchise`);
+  await page.getByTestId("relation-card").getByRole("button", { name: "関連付けを解除" }).click();
+  await expect(page.getByText("関連付けられた作品はまだありません")).toBeVisible();
 });

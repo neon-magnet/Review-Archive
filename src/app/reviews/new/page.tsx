@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireUser } from "@/lib/data/auth";
 import { getMyReviewId } from "@/lib/data/reviews";
-import { getWork } from "@/lib/data/works";
+import { getWork, listCategories } from "@/lib/data/works";
+import { getLibraryItem } from "@/lib/data/library";
 import { firstParam } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "レビューを書く" };
@@ -36,6 +37,11 @@ export default async function NewReviewPage({ searchParams }: PageProps<"/review
   // 1 作品につき 1 レビュー。既にあれば編集画面へ
   const existing = await getMyReviewId(user.id, work.id);
   if (existing) redirect(`/reviews/${existing.id}/edit`);
+  const [categories, library] = await Promise.all([listCategories(), getLibraryItem(user.id, work.id)]);
+  const progressUnit = categories.find((c) => c.code === work.category)?.progress_unit ?? null;
+  // 視聴・読書の途中なら、ライブラリの進捗を「何話時点の感想か」の初期値にする
+  const item = library.item;
+  const progressPoint = progressUnit && item && item.status !== "completed" && item.progress_current ? item.progress_current : null;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -45,7 +51,13 @@ export default async function NewReviewPage({ searchParams }: PageProps<"/review
           アカウントが利用停止中のため投稿できません。
         </p>
       ) : (
-        <ReviewForm workId={work.id} workTitle={work.title} userId={user.id} />
+        <ReviewForm
+          workId={work.id}
+          workTitle={work.title}
+          userId={user.id}
+          progressUnit={progressUnit}
+          defaultValues={progressPoint ? { progress_point: progressPoint } : undefined}
+        />
       )}
     </div>
   );

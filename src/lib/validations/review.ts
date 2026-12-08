@@ -23,6 +23,14 @@ export const reviewFormSchema = z
     title: z.string().trim().max(100, "100文字以内で入力してください"),
     body: z.string().max(20000, "20000文字以内で入力してください"),
     is_spoiler: z.boolean(),
+    /** 何話・何巻時点の感想か。最後まで見た・読んだ感想なら null */
+    progress_point: z
+      .number({ error: "数値で入力してください" })
+      .int("整数で入力してください")
+      .min(1, "1 以上で入力してください")
+      .max(1000000, "1000000 以下で入力してください")
+      .nullable()
+      .optional(),
     tags: z.string().max(400),
     status: z.enum(["draft", "published", "private"]),
   })
@@ -49,6 +57,7 @@ export function toSaveReviewPayload(values: ReviewFormValues) {
       body: values.body.trim(),
       overall_score: values.overall_score,
       is_spoiler: values.is_spoiler,
+      progress_point: values.progress_point ?? null,
       status: values.status,
     },
     p_scores: scores,

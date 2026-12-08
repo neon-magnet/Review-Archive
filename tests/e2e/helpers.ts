@@ -17,3 +17,11 @@ export async function logout(page: Page) {
 export function uniqueSuffix() {
   return `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 }
+
+/** タイトル検索から作品ページを開き、作品 ID を返す */
+export async function openWorkByTitle(page: Page, title: string) {
+  await page.goto(`/explore?q=${encodeURIComponent(title)}`);
+  await page.getByTestId("work-card").getByRole("link", { name: title, exact: true }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  return new URL(page.url()).pathname.split("/").pop()!;
+}

@@ -21,7 +21,7 @@ function reviewsQuery(supabase: Supabase, userId: string) {
     supabase
       .from("reviews")
       .select(
-        "id, title, body, overall_score, is_spoiler, status, like_count, comment_count, published_at, created_at, updated_at, work:works(id, title, category), review_scores(aspect, score), review_tags(tag:tags(name))",
+        "id, title, body, overall_score, is_spoiler, progress_point, status, like_count, comment_count, published_at, created_at, updated_at, work:works(id, title, category), review_scores(aspect, score), review_tags(tag:tags(name))",
       )
       .eq("user_id", userId)
       .order("created_at")

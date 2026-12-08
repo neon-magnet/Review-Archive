@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
       { header: "観点別評価", value: (r) => Object.entries(r.scores).map(([k, v]) => `${k}:${v}`) },
       { header: "タグ", value: (r) => r.tags },
       { header: "ネタバレ", value: (r) => (r.is_spoiler ? "あり" : "") },
+      { header: "感想の時点", value: (r) => r.progress_point ?? "" },
       { header: "公開状態", value: (r) => r.status },
       { header: "いいね数", value: (r) => r.like_count },
       { header: "公開日時", value: (r) => r.published_at },

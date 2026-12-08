@@ -3,6 +3,7 @@ import { toPlainText } from "@/lib/markdown";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, History, MessageCircle, Pencil } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CommentSection } from "@/components/reviews/comment-section";
 import { DeleteReviewButton } from "@/components/reviews/delete-review-button";
@@ -85,6 +86,11 @@ export default async function ReviewDetailPage({ params }: PageProps<"/reviews/[
             <div className="flex flex-wrap items-center gap-2">
               <ScoreDisplay score={review.overall_score} digits={0} size="xl" label="総合評価" />
               {review.is_spoiler && <SpoilerBadge />}
+              {review.progress_label && (
+                <Badge variant="outline" className="text-sky-300/90" data-testid="progress-badge">
+                  {review.progress_label}時点の感想
+                </Badge>
+              )}
               <ReviewStatusBadge status={review.status} />
             </div>
           </div>
@@ -115,7 +121,8 @@ export default async function ReviewDetailPage({ params }: PageProps<"/reviews/[
           </dl>
         )}
 
-        {review.is_spoiler && !isOwner ? <SpoilerGate>{body}</SpoilerGate> : body}
+        {/* 閲覧者の進捗より先の時点・ネタバレ指定のレビューは伏せる（判定は getReview 内の progressGate） */}
+        {review.gate.hidden ? <SpoilerGate label={review.gate.label}>{body}</SpoilerGate> : body}
 
         {review.tags.length > 0 && <TagList tags={review.tags} basePath="/explore" />}
 

@@ -65,6 +65,11 @@ export function ReviewCard({
         <div className="flex flex-wrap items-center gap-2">
           <ScoreDisplay score={review.overall_score} digits={0} size="lg" label="総合評価" />
           {review.is_spoiler && <SpoilerBadge />}
+          {review.progress_label && (
+            <Badge variant="outline" className="text-sky-300/90" data-testid="progress-badge">
+              {review.progress_label}時点の感想
+            </Badge>
+          )}
           {!review.is_spoiler && review.has_inline_spoiler && (
             <Badge variant="outline" className="text-amber-300/80">
               一部ネタバレ（伏せ字）
@@ -77,7 +82,14 @@ export function ReviewCard({
             {review.title || "（タイトルなし）"}
           </Link>
         </h3>
-        {review.is_spoiler ? (
+        {review.gate.hidden && review.gate.reason === "progress" ? (
+          <p className="text-sm text-muted-foreground" data-testid="progress-hidden">
+            {review.gate.label}。
+            <Link href={`/reviews/${review.id}`} className="ml-1 text-primary hover:underline">
+              レビューを開く
+            </Link>
+          </p>
+        ) : review.is_spoiler ? (
           <p className="text-sm text-muted-foreground">
             ネタバレを含むため本文は省略しています。
             <Link href={`/reviews/${review.id}`} className="ml-1 text-primary hover:underline">

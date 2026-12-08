@@ -144,7 +144,7 @@ export default async function UserProfilePage({ params, searchParams }: PageProp
         </>
       );
   } else if (tab === "liked") {
-    const liked = await listLikedReviews(profile.id, page);
+    const liked = await listLikedReviews(profile.id, page, undefined, viewerId);
     content =
       liked.items.length === 0 ? (
         <EmptyState title="いいねしたレビューはありません" />

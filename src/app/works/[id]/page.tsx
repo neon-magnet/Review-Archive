@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ExternalLink, Heart, History, MessageSquareText, Pencil, Users } from "lucide-react";
+import { ExternalLink, GitFork, Heart, History, MessageSquareText, Pencil, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { WorkCard, WorkGrid } from "@/components/works/work-card";
 import { CategoryBadge, ExternalSourceBadge, SampleBadge } from "@/components/works/badges";
 import { TagList } from "@/components/works/tag-list";
 import { DeleteWorkButton } from "@/components/works/delete-work-button";
+import { FranchiseSection } from "@/components/works/franchise-section";
 import { ReviewCard } from "@/components/reviews/review-card";
 import { ScoreBar, ScoreDisplay } from "@/components/reviews/score";
 import { ReportButton } from "@/components/reviews/report-button";
@@ -23,6 +24,7 @@ import { getCurrentUser } from "@/lib/data/auth";
 import { getRelatedWorks, getWork, getWorkAspectAverages, getWorkRedirect, getWorkScoreDistribution, listCategories } from "@/lib/data/works";
 import { getMyReviewId, listReviews } from "@/lib/data/reviews";
 import { getLibraryItem } from "@/lib/data/library";
+import { getWorkFranchise } from "@/lib/data/franchise";
 import { REVIEW_SORTS, WORK_STATUS_LABELS, creatorRoleLabel, detailFieldsFor, type ReviewSort } from "@/lib/constants";
 import { EXTERNAL_SOURCE_LABELS, type ExternalSource } from "@/lib/external/types";
 import { REVIEW_ASPECTS } from "@/lib/rating";
@@ -65,7 +67,7 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
   const page = clampPage(firstParam(sp.page));
 
   const user = await getCurrentUser();
-  const [categories, distribution, aspects, reviews, related, myReview, library] = await Promise.all([
+  const [categories, distribution, aspects, reviews, related, myReview, library, franchise] = await Promise.all([
     listCategories(),
     getWorkScoreDistribution(work.id),
     getWorkAspectAverages(work.id),
@@ -73,6 +75,7 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
     getRelatedWorks(work),
     user ? getMyReviewId(user.id, work.id) : null,
     user ? getLibraryItem(user.id, work.id) : null,
+    getWorkFranchise(work.id),
   ]);
   const canEdit = !!user && (user.id === work.created_by || user.isAdmin);
   const reviewHref = myReview ? `/reviews/${myReview.id}/edit` : `/reviews/new?work=${work.id}`;
@@ -180,6 +183,8 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
         </div>
       </section>
 
+      <FranchiseSection workId={work.id} franchise={franchise} categories={categories} />
+
       <div className="grid gap-10 xl:grid-cols-[1fr_320px]">
         <section className="min-w-0">
           <SectionHeader
@@ -275,6 +280,12 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
                   <Link href={`/works/${work.id}/history`}>
                     <History />
                     編集履歴
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={`/works/${work.id}/franchise`}>
+                    <GitFork />
+                    シリーズ・関連作品
                   </Link>
                 </Button>
                 {canEdit && (
