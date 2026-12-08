@@ -118,6 +118,13 @@ test("新規登録 → 作品登録 → レビュー（確認画面）→ ライ
   await expect(changed).toContainText("130");
   await expect(history.getByRole("listitem").last()).toContainText("登録");
 
+  // --- 登録時の版に戻す ---
+  await history.getByRole("listitem").last().getByRole("button", { name: "この版に戻す" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "戻す" }).click();
+  await expect(history.getByRole("listitem").first()).toContainText("差し戻し");
+  await page.goto(workUrl);
+  await expect(page.getByText("123 分")).toBeVisible();
+
   await page.goto(reviewUrl);
   await page.getByRole("button", { name: "削除" }).click();
   await page.getByRole("button", { name: "削除する" }).click();
@@ -311,4 +318,24 @@ test("検索はひらがな・半角カナの表記ゆれを吸収する", async
   await page.goto("/explore?q=" + encodeURIComponent("ﾈｵﾝ"));
   await expect(page.getByRole("link", { name: /ネオン・ローグ/ }).first()).toBeVisible();
   await expect(page.getByLabel("並び替え")).toHaveValue("relevance");
+});
+
+test("自分のデータを JSON・CSV でダウンロードできる", async ({ page }) => {
+  await login(page, "aoi@example.com");
+  await page.goto("/settings");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "ライブラリ（CSV）" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^review-archive-aoi-\d{4}-\d{2}-\d{2}-library\.csv$/);
+
+  const json = await (await page.request.get("/api/me/export?format=json")).json();
+  expect(json.account.username).toBe("aoi");
+  expect(json.account.email).toBe("aoi@example.com");
+  expect(json.reviews.length).toBeGreaterThan(0);
+  expect(json.library.length).toBeGreaterThan(0);
+  expect(json.reviews).toHaveLength(14); // seed の aoi の公開レビュー数（下書き・非公開があればそれも含む）
+  expect(json.reviews.every((r: { work: { id: string } | null }) => r.work?.id)).toBe(true);
+
+  const csv = await (await page.request.get("/api/me/export?format=csv&type=reviews")).text();
+  expect(csv.startsWith("\uFEFF作品,カテゴリ,総合評価")).toBe(true);
+  expect((await page.request.get("/api/me/export?format=xml")).status()).toBe(400);
 });

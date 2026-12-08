@@ -96,6 +96,7 @@ http://127.0.0.1:54323 を開くと、テーブルの中身の閲覧や SQL エ�
 | `…000900_work_history_merge.sql` | 作品の編集履歴・重複統合 |
 | `…001000_account_deletion.sql` | アカウント削除 |
 | `…001100_realtime_notifications.sql` | 通知のリアルタイム配信 |
+| `…001200_work_revision_restore.sql` | 作品を過去の版に戻す |
 
 テーブル同士の関係は `docs/IMPLEMENTATION_PLAN.md` の ER 図を参照してください。
 

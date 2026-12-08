@@ -32,7 +32,15 @@ export async function generateMetadata({ params }: PageProps<"/works/[id]">): Pr
   const { id } = await params;
   const work = await getWork(id);
   if (!work) return { title: "作品が見つかりません" };
-  return { title: work.title, description: work.description?.slice(0, 120) };
+  const description = work.description?.slice(0, 120);
+  // 外部サービスの画像 URL（http(s)）のみ OG 画像に使う
+  const image = work.cover_image_url && /^https?:\/\//.test(work.cover_image_url) ? work.cover_image_url : undefined;
+  return {
+    title: work.title,
+    description,
+    alternates: { canonical: `/works/${work.id}` },
+    openGraph: { type: "article", title: work.title, description, images: image ? [{ url: image, alt: work.title }] : undefined },
+  };
 }
 
 function formatDetailValue(value: unknown, field: ReturnType<typeof detailFieldsFor>[number]): string {

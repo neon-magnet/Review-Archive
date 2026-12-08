@@ -64,3 +64,25 @@ test.describe("未ログインでの閲覧", () => {
     await expect(page).toHaveURL("/statistics");
   });
 });
+
+test.describe("検索エンジン・PWA 向けファイル", () => {
+  test("robots.txt・manifest・サイトマップ（公開コンテンツのみ）", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    expect(robots).toContain("Disallow: /api/");
+    expect(robots).toMatch(/Sitemap: .+\/sitemap\.xml/);
+
+    const manifest = await (await request.get("/manifest.webmanifest")).json();
+    expect(manifest.name).toBe("Review Archive");
+    expect(manifest.icons.length).toBeGreaterThan(0);
+    expect((await request.get(manifest.icons[0].src)).ok()).toBe(true);
+
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    expect(sitemap).toContain("/works/");
+    expect(sitemap).toContain("/users/aoi");
+    expect(sitemap).not.toContain("/users/hina"); // 非公開プロフィール
+  });
+
+  test("未ログインではデータのダウンロードはできない", async ({ request }) => {
+    expect((await request.get("/api/me/export?format=json")).status()).toBe(401);
+  });
+});

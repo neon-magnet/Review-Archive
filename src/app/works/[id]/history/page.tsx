@@ -9,9 +9,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { getWork, getWorkRedirect, getWorkRevisions, listCategories, listWorkRedirects } from "@/lib/data/works";
 import { diffWorkSnapshots } from "@/lib/work-diff";
+import { getCurrentUser } from "@/lib/data/auth";
+import { RestoreRevisionButton } from "@/components/works/restore-revision-button";
 import { formatDate } from "@/lib/utils";
 
-const ACTION_LABELS = { create: "登録", update: "編集", merge: "統合" } as const;
+const ACTION_LABELS = { create: "登録", update: "編集", merge: "統合", restore: "差し戻し" } as const;
 
 export async function generateMetadata({ params }: PageProps<"/works/[id]/history">): Promise<Metadata> {
   const { id } = await params;
@@ -36,7 +38,13 @@ export default async function WorkHistoryPage({ params }: PageProps<"/works/[id]
     if (target) permanentRedirect(`/works/${target}/history`);
     notFound();
   }
-  const [revisions, merged, categories] = await Promise.all([getWorkRevisions(work.id), listWorkRedirects({ targetId: work.id }), listCategories()]);
+  const [revisions, merged, categories, user] = await Promise.all([
+    getWorkRevisions(work.id),
+    listWorkRedirects({ targetId: work.id }),
+    listCategories(),
+    getCurrentUser(),
+  ]);
+  const canEdit = !!user && !user.isSuspended && (user.id === work.created_by || user.isAdmin);
   const categoryLabels = Object.fromEntries(categories.map((c) => [c.code, c.name]));
 
   return (
@@ -96,6 +104,11 @@ export default async function WorkHistoryPage({ params }: PageProps<"/works/[id]
                       </span>
                     </div>
                     {rev.note && <p className="text-sm">{rev.note}</p>}
+                    {canEdit && i > 0 && (
+                      <div>
+                        <RestoreRevisionButton workId={work.id} revisionId={rev.id} label={formatDateTime(rev.created_at)} />
+                      </div>
+                    )}
                   </CardHeader>
                   <CardContent>
                     {changes.length === 0 ? (

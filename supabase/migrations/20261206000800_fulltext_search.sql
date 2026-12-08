@@ -4,7 +4,7 @@
 --     長音/ハイフンの統一）して保存する。検索語も同じ正規化をかけるため、
 --     「ﾈｵﾝ」「ねおん」「ネオン」はいずれも同じ作品にヒットする。
 --   * MeCab（TokenMecab）による形態素解析インデックスで語単位の一致を判定し、
---     関連度の高い順に並べる。
+--     関連度の高い順に並べる（TokenMecab が無い環境では TokenBigram に切り替える）。
 --   * 空白区切りの複数語は AND 検索。部分一致（全語を含む）も必ずヒットさせる。
 --   * 英数字のみの検索語は pg_trgm の類似度で表記ゆれ（タイポ）も拾う。
 -- ============================================================================
@@ -45,9 +45,26 @@ revoke execute on function public.refresh_work_search_text(uuid) from public, an
 
 select public.refresh_work_search_text(id) from public.works;
 
-create index works_search_pgroonga_idx on public.works
-  using pgroonga (search_text extensions.pgroonga_text_full_text_search_ops_v2)
-  with (tokenizer = 'TokenMecab');
+-- 形態素解析（TokenMecab）が使えない PGroonga ビルドでは N-gram（TokenBigram）で作成する。
+-- どちらでも検索語と本文は同じトークナイザで分割されるため結果は一貫し、部分一致の判定は別途行う。
+do $$
+begin
+  begin
+    execute $sql$
+      create index works_search_pgroonga_idx on public.works
+        using pgroonga (search_text extensions.pgroonga_text_full_text_search_ops_v2)
+        with (tokenizer = 'TokenMecab')
+    $sql$;
+  exception when others then
+    raise notice 'TokenMecab is unavailable (%); falling back to TokenBigram', sqlerrm;
+    execute $sql$
+      create index works_search_pgroonga_idx on public.works
+        using pgroonga (search_text extensions.pgroonga_text_full_text_search_ops_v2)
+        with (tokenizer = 'TokenBigram')
+    $sql$;
+  end;
+end;
+$$;
 
 -- PGroonga 演算子はインデックス経由で評価したときのみトークナイザ設定が確実に
 -- 反映されるため、形態素一致は専用関数でインデックススキャンを強制して求める。

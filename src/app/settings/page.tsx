@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LogOut } from "lucide-react";
+import { Download, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -89,6 +89,32 @@ export default async function SettingsPage() {
                 ログアウト
               </Button>
             </form>
+          </div>
+          <div className="space-y-2 border-t pt-4">
+            <h3 className="text-sm font-medium">データのダウンロード</h3>
+            <p className="text-sm text-muted-foreground">
+              レビュー（下書き・非公開を含む）、ライブラリと個人メモ、お気に入り、コメント、フォローなど、あなたのデータを書き出します。
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm">
+                <a href="/api/me/export?format=json" download>
+                  <Download />
+                  すべて（JSON）
+                </a>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <a href="/api/me/export?format=csv&type=reviews" download>
+                  <Download />
+                  レビュー（CSV）
+                </a>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <a href="/api/me/export?format=csv&type=library" download>
+                  <Download />
+                  ライブラリ（CSV）
+                </a>
+              </Button>
+            </div>
           </div>
           <div className="space-y-2 border-t pt-4">
             <h3 className="text-sm font-medium text-destructive">アカウントの削除</h3>

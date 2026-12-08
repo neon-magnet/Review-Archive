@@ -826,6 +826,9 @@ isOneToOne: false
 "refresh_work_stats":
 { Args: { "p_work_id": string }; Returns: undefined
                            },
+"restore_work_revision":
+{ Args: { "p_revision_id": string }; Returns: undefined
+                           },
 "save_review":
 { Args: { "p_review": Json,"p_scores"?: Json,"p_tags"?: (string)[],"p_work_id": string }; Returns: string
                            },

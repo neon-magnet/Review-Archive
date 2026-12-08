@@ -70,6 +70,29 @@ describe.skipIf(!enabled)("作品の編集履歴と重複統合", () => {
     expect(rpc.error).not.toBeNull();
   });
 
+  it("編集権限のあるユーザーは過去の版に戻せる（他人は不可・同じ内容は不可）", async () => {
+    const { data: revs } = await anon().from("work_revisions").select("id, action").eq("work_id", workA).order("created_at");
+    const first = revs![0];
+    expect(first.action).toBe("create");
+
+    expect((await ren.client.rpc("restore_work_revision", { p_revision_id: first.id })).error).not.toBeNull();
+    expect((await aoi.client.rpc("restore_work_revision", { p_revision_id: first.id })).error).toBeNull();
+
+    const { data: work } = await anon().from("works").select("title, metadata, work_creators(creator:creators(name))").eq("id", workA).single();
+    expect(work?.title).toBe(titleA);
+    expect(work?.metadata).toEqual({});
+    expect(work?.work_creators.map((c) => c.creator?.name)).toEqual(["履歴テスト作者"]);
+
+    const latest = await revisions(workA);
+    expect(latest.at(-1)?.action).toBe("restore");
+    expect(latest.at(-1)?.editor_id).toBe(aoi.userId);
+
+    // 既に同じ内容なら記録しない
+    const again = await aoi.client.rpc("restore_work_revision", { p_revision_id: first.id });
+    expect(again.error?.hint).toBe("現在の内容と同じです");
+    expect(await revisions(workA)).toHaveLength(latest.length);
+  });
+
   it("一般ユーザーは作品を統合できない", async () => {
     const created = await ren.client.rpc("save_work", {
       p_work_id: null as unknown as string,

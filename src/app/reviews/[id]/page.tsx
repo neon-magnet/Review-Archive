@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { toPlainText } from "@/lib/markdown";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, History, MessageCircle, Pencil } from "lucide-react";
@@ -26,7 +27,17 @@ export async function generateMetadata({ params }: PageProps<"/reviews/[id]">): 
   const { id } = await params;
   const review = await getReview(id, null);
   if (!review) return { title: "レビューが見つかりません" };
-  return { title: `${review.work.title} のレビュー（${review.author.display_name}）` };
+  const title = `${review.work.title} のレビュー（${review.author.display_name}）`;
+  // ネタバレ指定のレビューは本文を共有カードに出さない（部分ネタバレは toPlainText で伏せる）
+  const score = review.overall_score == null ? "" : `評価 ${review.overall_score}/10。`;
+  const description = review.is_spoiler ? `${score}ネタバレを含むレビューです。` : `${score}${toPlainText(review.body, 120)}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/reviews/${review.id}` },
+    openGraph: { type: "article", title, description },
+    robots: review.status === "published" ? undefined : { index: false },
+  };
 }
 
 export default async function ReviewDetailPage({ params }: PageProps<"/reviews/[id]">) {

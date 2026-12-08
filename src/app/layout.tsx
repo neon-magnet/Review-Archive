@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { getSiteUrl } from "@/lib/env";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
@@ -13,9 +14,15 @@ import { countUnreadNotifications } from "@/lib/data/notifications";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+const DESCRIPTION = "好きな作品を記録する。評価する。誰かの感想に出会う。漫画・アニメ・映画・ゲーム・小説のレビューコミュニティ。";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: { default: "Review Archive", template: "%s | Review Archive" },
-  description: "好きな作品を記録する。評価する。誰かの感想に出会う。漫画・アニメ・映画・ゲーム・小説のレビューコミュニティ。",
+  description: DESCRIPTION,
+  applicationName: "Review Archive",
+  openGraph: { type: "website", siteName: "Review Archive", locale: "ja_JP", title: "Review Archive", description: DESCRIPTION },
+  twitter: { card: "summary" },
 };
 
 export const viewport: Viewport = {

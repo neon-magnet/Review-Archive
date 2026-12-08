@@ -245,7 +245,7 @@ export async function getPopularByCategory(categories: CategoryInfo[], perCatego
 
 export type WorkRevision = {
   id: string;
-  action: "create" | "update" | "merge";
+  action: "create" | "update" | "merge" | "restore";
   note: string | null;
   created_at: string;
   snapshot: WorkSnapshot;

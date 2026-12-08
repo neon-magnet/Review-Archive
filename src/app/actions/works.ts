@@ -98,3 +98,17 @@ export async function deleteWork(workId: string): Promise<ActionResult> {
   revalidatePath("/", "layout");
   redirect("/explore");
 }
+
+/** 作品を過去の版に戻す（登録者・管理者のみ。権限は DB 側でも検証） */
+export async function restoreWorkRevision(workId: string, revisionId: string): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "ログインが必要です" };
+  if (user.isSuspended) return { ok: false, error: "アカウントが利用停止中のため操作できません" };
+  if (!isUuid(workId) || !isUuid(revisionId)) return { ok: false, error: "編集履歴が見つかりません" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("restore_work_revision", { p_revision_id: revisionId });
+  if (error) return { ok: false, error: error.hint || dbErrorMessage(error, "元に戻せませんでした") };
+  revalidatePath(`/works/${workId}`, "layout");
+  revalidatePath("/explore");
+  return { ok: true };
+}
