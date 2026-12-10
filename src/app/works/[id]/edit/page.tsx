@@ -2,39 +2,56 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { WorkForm } from "@/components/works/work-form";
+import { ExternalSourceBadge } from "@/components/works/badges";
 import { requireUser } from "@/lib/data/auth";
-import { getWorkDetail } from "@/lib/data/works";
-import { getMediaTypes } from "@/lib/data/media-types";
-import { detailsToForm, formatExternalIds } from "@/lib/validations/work";
+import { getWork, listCategories, listGenres } from "@/lib/data/works";
+import { detailsToForm } from "@/lib/validations/work";
 
 export const metadata: Metadata = { title: "作品を編集" };
 
 export default async function EditWorkPage({ params }: PageProps<"/works/[id]/edit">) {
   const { id } = await params;
   const user = await requireUser(`/works/${id}/edit`);
-  const [work, mediaTypes] = await Promise.all([getWorkDetail(id), getMediaTypes()]);
+  const [work, categories, genres] = await Promise.all([getWork(id), listCategories(), listGenres()]);
   if (!work) notFound();
-  if (work.created_by !== user.id && user.profile.role !== "admin") notFound();
+  // 権限の最終判定は DB（can_edit_work）で行う
+  if (work.created_by !== user.id && !user.isAdmin) notFound();
 
   return (
     <>
-      <PageHeader title="作品を編集" description={work.title} />
+      <PageHeader
+        title="作品を編集"
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            {work.title}
+            {work.external_source && <ExternalSourceBadge source={work.external_source} />}
+          </span>
+        }
+      />
+      {work.external_source && (
+        <p className="mb-6 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+          この作品は外部データベースから取り込まれました。ここで編集した内容は Review Archive 上の情報として保存され、
+          取り込み時の外部データ（出典）は別に保持されます。
+        </p>
+      )}
       <WorkForm
         workId={work.id}
-        mediaTypes={mediaTypes}
+        categories={categories}
+        genres={genres}
         userId={user.id}
         defaultValues={{
-          media_type: work.media_type,
+          category: work.category,
           title: work.title,
+          original_title: work.original_title ?? "",
           aliases: work.aliases.join("\n"),
-          synopsis: work.synopsis ?? "",
-          cover_url: work.cover_url ?? "",
+          description: work.description ?? "",
+          cover_image_url: work.cover_image_url ?? "",
           release_date: work.release_date ?? "",
           status: work.status,
           tags: work.tags.map((t) => t.name).join(", "),
+          genre_ids: work.genres.map((g) => g.id),
           creators: work.creators.map((c) => ({ name: c.name, role: c.role })),
-          details: detailsToForm(work.media_type, work.details as Record<string, unknown>),
-          external_ids: formatExternalIds(work.external_ids as Record<string, unknown>),
+          details: detailsToForm(work.category, work.metadata as Record<string, unknown>),
         }}
       />
     </>

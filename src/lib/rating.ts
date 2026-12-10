@@ -1,44 +1,61 @@
 /**
- * 評価は DB 上 1〜10 の整数で保持し、UI では 0.5 刻みの星 5 つで表示する。
+ * 評価は 0〜10 の整数（10 点満点）。
+ * 項目別評価は未評価を null とし、0 点とは区別する。
  */
-export const RATING_MIN = 1;
-export const RATING_MAX = 10;
+export const SCORE_MIN = 0;
+export const SCORE_MAX = 10;
 
-/** 10 段階 → 5 段階（0.5 刻み） */
-export function toStars(rating10: number | null | undefined): number {
-  if (rating10 == null || Number.isNaN(rating10)) return 0;
-  const clamped = Math.min(RATING_MAX, Math.max(0, rating10));
-  return Math.round(clamped) / 2;
+export const REVIEW_ASPECTS = [
+  { code: "story", name: "ストーリー" },
+  { code: "character", name: "キャラクター" },
+  { code: "world", name: "世界観・設定" },
+  { code: "visual", name: "演出・映像・作画" },
+  { code: "sound", name: "音楽・サウンド" },
+] as const;
+export type AspectCode = (typeof REVIEW_ASPECTS)[number]["code"];
+
+export function isValidScore(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= SCORE_MIN && value <= SCORE_MAX;
 }
 
-/** 星の表示用（"4.5"）。評価が無ければ "—" */
-export function formatRating(rating10: number | null | undefined): string {
-  if (rating10 == null || Number.isNaN(Number(rating10))) return "—";
-  return (Number(rating10) / 2).toFixed(1);
+/** 表示用（平均は小数 1 桁、個別は整数）。評価が無ければ "—" */
+export function formatScore(score: number | string | null | undefined, digits = 1): string {
+  if (score == null || score === "") return "—";
+  const n = Number(score);
+  if (Number.isNaN(n)) return "—";
+  return Number.isInteger(n) && digits === 0 ? String(n) : n.toFixed(digits);
 }
 
-/** 星 1 つ分の塗り状態: 1 = 全, 0.5 = 半分, 0 = 空 */
-export function starFills(rating10: number | null | undefined): Array<0 | 0.5 | 1> {
-  const stars = toStars(rating10);
-  return Array.from({ length: 5 }, (_, i) => {
-    const remaining = stars - i;
-    if (remaining >= 1) return 1;
-    if (remaining >= 0.5) return 0.5;
-    return 0;
-  });
+/** スコアの色分け（Tailwind クラス） */
+export function scoreTone(score: number | string | null | undefined): string {
+  if (score == null) return "text-muted-foreground";
+  const n = Number(score);
+  if (n >= 8) return "text-emerald-400";
+  if (n >= 6) return "text-sky-400";
+  if (n >= 4) return "text-amber-400";
+  return "text-rose-400";
 }
 
 /**
  * ベイズ平均（DB の get_rankings と同じ式）
- * score = v/(v+m) * R + m/(v+m) * C
+ *   score = (v × R + m × C) / (v + m)
+ *   v: レビュー数, R: 作品の平均, m: 事前レビュー数（重み）, C: 全体の平均
  */
-export function weightedRating(avg: number, count: number, minReviews: number, globalMean: number): number {
-  const m = Math.max(1, minReviews);
+export function bayesianAverage(avg: number, count: number, weight: number, globalMean: number): number {
   if (count <= 0) return globalMean;
-  return (count / (count + m)) * avg + (m / (count + m)) * globalMean;
+  const m = Math.max(0, weight);
+  return (count * avg + m * globalMean) / (count + m);
 }
 
-export const RATING_LABELS: Record<number, string> = {
+/** 項目別評価のうち評価済みのものだけの平均（未評価は 0 として扱わない） */
+export function averageRatedAspects(scores: Partial<Record<string, number | null | undefined>>): number | null {
+  const values = Object.values(scores).filter((v): v is number => isValidScore(v));
+  if (values.length === 0) return null;
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+export const SCORE_LABELS: Record<number, string> = {
+  0: "評価できない",
   1: "最悪",
   2: "ひどい",
   3: "微妙",

@@ -59,7 +59,13 @@ describe("isProtectedPath", () => {
     expect(isProtectedPath("/settings")).toBe(true);
     expect(isProtectedPath("/works/new")).toBe(true);
     expect(isProtectedPath("/works/abc/edit")).toBe(true);
-    expect(isProtectedPath("/works/abc/review")).toBe(true);
+    expect(isProtectedPath("/reviews/new")).toBe(true);
+    expect(isProtectedPath("/reviews/abc/edit")).toBe(true);
+    expect(isProtectedPath("/admin/users")).toBe(true);
+    expect(isProtectedPath("/feed")).toBe(true);
+    expect(isProtectedPath("/reviews/abc")).toBe(false);
+    expect(isProtectedPath("/explore")).toBe(false);
+    expect(isProtectedPath("/statistics")).toBe(false);
     expect(isProtectedPath("/works")).toBe(false);
     expect(isProtectedPath("/works/abc")).toBe(false);
     expect(isProtectedPath("/libraryx")).toBe(false);

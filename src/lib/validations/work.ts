@@ -12,11 +12,12 @@ export const creatorInputSchema = z.object({
 /** フォーム入力値（文字列ベース）のスキーマ */
 export const workFormSchema = z
   .object({
-    media_type: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/, "ジャンルを選択してください"),
+    category: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/, "カテゴリを選択してください"),
     title: z.string().trim().min(1, "タイトルを入力してください").max(200, "200文字以内で入力してください"),
+    original_title: z.string().trim().max(200, "200文字以内で入力してください"),
     aliases: z.string().max(2000),
-    synopsis: z.string().trim().max(5000, "5000文字以内で入力してください"),
-    cover_url: z
+    description: z.string().trim().max(5000, "5000文字以内で入力してください"),
+    cover_image_url: z
       .string()
       .trim()
       .max(1000)
@@ -24,12 +25,12 @@ export const workFormSchema = z
     release_date: z.string().refine((v) => v === "" || isValidDate(v), "日付が不正です"),
     status: z.enum(WORK_STATUSES as [WorkStatus, ...WorkStatus[]]),
     tags: z.string().max(1000),
+    genre_ids: z.array(z.uuid()).max(10, "ジャンルは10個までです"),
     creators: z.array(creatorInputSchema).max(30, "制作者は30件までです"),
     details: z.record(z.string(), z.string()),
-    external_ids: z.string().max(2000),
   })
   .superRefine((values, ctx) => {
-    for (const field of detailFieldsFor(values.media_type)) {
+    for (const field of detailFieldsFor(values.category)) {
       const raw = (values.details[field.key] ?? "").trim();
       if (raw === "") continue;
       const path = ["details", field.key];
@@ -47,6 +48,9 @@ export const workFormSchema = z
         case "list":
           if (splitList(raw).length > 30) ctx.addIssue({ code: "custom", path, message: "30件までです" });
           break;
+        case "select":
+          if (field.options && !(raw in field.options)) ctx.addIssue({ code: "custom", path, message: "選択肢から選んでください" });
+          break;
         default:
           if (raw.length > 200) ctx.addIssue({ code: "custom", path, message: "200文字以内で入力してください" });
       }
@@ -60,11 +64,6 @@ export const workFormSchema = z
     if (splitList(values.aliases).length > 20) {
       ctx.addIssue({ code: "custom", path: ["aliases"], message: "別名は20個までです" });
     }
-    try {
-      parseExternalIds(values.external_ids);
-    } catch (e) {
-      ctx.addIssue({ code: "custom", path: ["external_ids"], message: (e as Error).message });
-    }
   });
 
 export type WorkFormValues = z.infer<typeof workFormSchema>;
@@ -75,30 +74,10 @@ export function isValidDate(value: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
-/** "tmdb: 12345" 形式の行を {tmdb: "12345"} に変換 */
-export function parseExternalIds(text: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const m = trimmed.match(/^([a-zA-Z][a-zA-Z0-9_]{0,29})\s*[:=]\s*(\S.{0,99})$/);
-    if (!m) throw new Error(`「${trimmed.slice(0, 20)}」は "サービス名: ID" の形式で入力してください`);
-    out[m[1].toLowerCase()] = m[2].trim();
-  }
-  return out;
-}
-
-export function formatExternalIds(ids: Record<string, unknown> | null | undefined): string {
-  if (!ids) return "";
-  return Object.entries(ids)
-    .map(([k, v]) => `${k}: ${String(v)}`)
-    .join("\n");
-}
-
-/** ジャンル固有情報を型付きの JSON に変換（空欄は除外） */
-export function normalizeDetails(mediaType: string, details: Record<string, string>): Record<string, string | number | string[]> {
+/** カテゴリ固有情報を型付きの JSON に変換（空欄は除外） */
+export function normalizeDetails(category: string, details: Record<string, string>): Record<string, string | number | string[]> {
   const out: Record<string, string | number | string[]> = {};
-  for (const field of detailFieldsFor(mediaType)) {
+  for (const field of detailFieldsFor(category)) {
     const raw = (details[field.key] ?? "").trim();
     if (raw === "") continue;
     switch (field.type) {
@@ -115,10 +94,10 @@ export function normalizeDetails(mediaType: string, details: Record<string, stri
   return out;
 }
 
-/** DB の details(JSON) をフォーム用の文字列に変換 */
-export function detailsToForm(mediaType: string, details: Record<string, unknown> | null | undefined): Record<string, string> {
+/** DB の metadata(JSON) をフォーム用の文字列に変換 */
+export function detailsToForm(category: string, details: Record<string, unknown> | null | undefined): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const field of detailFieldsFor(mediaType)) {
+  for (const field of detailFieldsFor(category)) {
     const v = details?.[field.key];
     if (v == null) continue;
     out[field.key] = Array.isArray(v) ? v.join(", ") : String(v);
@@ -128,17 +107,18 @@ export function detailsToForm(mediaType: string, details: Record<string, unknown
 
 export type SaveWorkPayload = {
   work: {
-    media_type: string;
+    category: string;
     title: string;
+    original_title: string;
     aliases: string[];
-    synopsis: string;
-    cover_url: string;
+    description: string;
+    cover_image_url: string;
     release_date: string;
     status: WorkStatus;
-    details: Record<string, string | number | string[]>;
-    external_ids: Record<string, string>;
+    metadata: Record<string, string | number | string[]>;
   };
   creators: Array<{ name: string; role: string }>;
+  genre_ids: string[];
   tags: string[];
 };
 
@@ -146,19 +126,28 @@ export type SaveWorkPayload = {
 export function toSaveWorkPayload(values: WorkFormValues): SaveWorkPayload {
   return {
     work: {
-      media_type: values.media_type,
+      category: values.category,
       title: values.title.trim(),
+      original_title: values.original_title.trim(),
       aliases: splitList(values.aliases),
-      synopsis: values.synopsis.trim(),
-      cover_url: values.cover_url.trim(),
+      description: values.description.trim(),
+      cover_image_url: values.cover_image_url.trim(),
       release_date: values.release_date,
       status: values.status,
-      details: normalizeDetails(values.media_type, values.details),
-      external_ids: parseExternalIds(values.external_ids),
+      metadata: normalizeDetails(values.category, values.details),
     },
     creators: values.creators
       .map((c) => ({ name: c.name.trim(), role: c.role }))
       .filter((c) => c.name.length > 0),
+    genre_ids: [...new Set(values.genre_ids)],
     tags: splitList(values.tags),
   };
 }
+
+/** 外部 API から取り込む作品（サーバー側で再検証する） */
+export const externalImportSchema = z.object({
+  source: z.enum(["tmdb", "anilist", "google_books", "rawg"]),
+  id: z.string().trim().min(1).max(100),
+  category: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/),
+});
+export type ExternalImportValues = z.infer<typeof externalImportSchema>;

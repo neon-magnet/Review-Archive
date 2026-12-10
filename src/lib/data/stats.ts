@@ -1,62 +1,80 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { LibraryStatus } from "@/lib/constants";
-import type { MonthlyPoint } from "@/lib/stats";
-import type { WorkCardData } from "./types";
-import { getWorksByIds } from "./works";
 
 export type UserStats = {
+  total_works: number;
   review_count: number;
-  avg_rating: number | null;
-  library_count: number;
-  favorite_count: number;
-  by_media_type: Array<{ media_type: string; total: number; completed: number; reviews: number }>;
-  by_status: Partial<Record<LibraryStatus, number>>;
-  rating_distribution: Array<{ rating: number; count: number }>;
-  monthly_reviews: MonthlyPoint[];
-  monthly_completed: MonthlyPoint[];
-  top_tags: Array<{ name: string; count: number }>;
+  completed_count: number;
+  avg_score: number | null;
+  distribution: Array<{ score: number; count: number }>;
+  by_category: Array<{ category: string; name: string; works: number; reviews: number; completed: number; avg_score: number | null }>;
+  monthly: Array<{ month: string; reviews: number; completed: number }>;
+  yearly: Array<{ year: number; reviews: number; completed: number; avg_score: number | null }>;
+  aspects: Array<{ aspect: string; name: string; avg_score: number | null; count: number }>;
+  top_category: { category: string; name: string; count: number } | null;
+  top_work: { work_id: string; title: string; category: string; cover_image_url: string | null; score: number; review_id: string } | null;
 };
 
-export async function getUserStats(userId: string): Promise<UserStats> {
+/** 個人統計。非公開ユーザーなど閲覧できない場合は null */
+export async function getUserStats(userId: string, from?: string): Promise<UserStats | null> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_user_stats", { p_user_id: userId });
+  const { data, error } = await supabase.rpc("get_user_stats", { p_user: userId, p_from: from });
+  if (error) {
+    if (error.code === "42501") return null;
+    throw new Error(`統計の取得に失敗しました: ${error.message}`);
+  }
+  return data as unknown as UserStats;
+}
+
+export type YearWork = {
+  work_id: string;
+  title: string;
+  category: string;
+  cover_image_url: string | null;
+  overall_score?: number;
+  score?: number | null;
+  review_id?: string;
+  review_title?: string | null;
+  published_at?: string;
+  completed_at?: string;
+};
+
+export type UserYearSummary = {
+  year: number;
+  review_count: number;
+  completed_count: number;
+  avg_score: number | null;
+  top10: YearWork[];
+  best_by_category: YearWork[];
+  reviewed: YearWork[];
+  completed: YearWork[];
+};
+
+export async function getUserYearSummary(userId: string, year: number): Promise<UserYearSummary | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_user_year_summary", { p_user: userId, p_year: year });
+  if (error) {
+    if (error.code === "42501") return null;
+    throw new Error(`年間ベストの取得に失敗しました: ${error.message}`);
+  }
+  return data as unknown as UserYearSummary;
+}
+
+export type CommunityStats = {
+  users: number;
+  works: number;
+  reviews: number;
+  library_items: number;
+  avg_score: number | null;
+  active_users: number;
+  reviews_this_month: number;
+  by_category: Array<{ category: string; name: string; works: number; reviews: number }>;
+  distribution: Array<{ score: number; count: number }>;
+};
+
+export async function getCommunityStats(from?: string): Promise<CommunityStats> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_community_stats", { p_from: from });
   if (error) throw new Error(`統計の取得に失敗しました: ${error.message}`);
-  const s = data as unknown as UserStats;
-  return { ...s, avg_rating: s.avg_rating == null ? null : Number(s.avg_rating) };
-}
-
-export type RankingPeriod = "all" | "year" | "month" | "week";
-export type RankingSort = "score" | "rating" | "popular";
-export type RankingItem = { rank: number; work: WorkCardData; review_count: number; avg_rating: number; score: number };
-
-export function periodStart(period: RankingPeriod, now: Date = new Date()): string | undefined {
-  const days = { week: 7, month: 30, year: 365 } as const;
-  if (period === "all") return undefined;
-  return new Date(now.getTime() - days[period] * 86400_000).toISOString();
-}
-
-export async function getRankings(params: {
-  mediaType?: string;
-  period?: RankingPeriod;
-  sort?: RankingSort;
-  minReviews?: number;
-  limit?: number;
-}): Promise<RankingItem[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_rankings", {
-    p_media_type: params.mediaType,
-    p_since: periodStart(params.period ?? "all"),
-    p_min_reviews: params.minReviews ?? 1,
-    p_sort: params.sort ?? "score",
-    p_limit: params.limit ?? 50,
-  });
-  if (error) throw new Error(`ランキングの取得に失敗しました: ${error.message}`);
-  const rows = data ?? [];
-  const works = await getWorksByIds(rows.map((r) => r.work_id));
-  return rows.flatMap((r, i) => {
-    const work = works.get(r.work_id);
-    if (!work) return [];
-    return [{ rank: i + 1, work, review_count: r.review_count, avg_rating: Number(r.avg_rating), score: Number(r.score) }];
-  });
+  return data as unknown as CommunityStats;
 }

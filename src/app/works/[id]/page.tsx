@@ -1,101 +1,137 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Heart, MessageSquareText, Pencil, Users } from "lucide-react";
+import { notFound, permanentRedirect } from "next/navigation";
+import { ExternalLink, GitFork, Heart, History, MessageSquareText, Pencil, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader } from "@/components/layout/page-header";
 import { Pagination } from "@/components/layout/pagination";
+import { ParamSelect } from "@/components/layout/param-select";
 import { WorkCover } from "@/components/works/work-cover";
 import { WorkCard, WorkGrid } from "@/components/works/work-card";
-import { MediaBadge } from "@/components/works/media-badge";
+import { CategoryBadge, ExternalSourceBadge, SampleBadge } from "@/components/works/badges";
 import { TagList } from "@/components/works/tag-list";
 import { DeleteWorkButton } from "@/components/works/delete-work-button";
-import { RatingStars } from "@/components/reviews/rating-stars";
+import { FranchiseSection } from "@/components/works/franchise-section";
 import { ReviewCard } from "@/components/reviews/review-card";
-import { ReviewSortSelect } from "@/components/reviews/review-sort-select";
-import { RatingDistributionChart } from "@/components/stats/rating-distribution-chart";
+import { ScoreBar, ScoreDisplay } from "@/components/reviews/score";
+import { ReportButton } from "@/components/reviews/report-button";
+import { ScoreDistributionChart } from "@/components/stats/stats-charts";
 import { LibraryControl } from "@/components/library/library-control";
 import { getCurrentUser } from "@/lib/data/auth";
-import { getRatingDistribution, getRelatedWorks, getWorkDetail } from "@/lib/data/works";
-import { getMyReviewForWork, listReviews } from "@/lib/data/reviews";
-import { getLibraryEntry } from "@/lib/data/library";
-import { getMediaTypes } from "@/lib/data/media-types";
-import { WORK_STATUS_LABELS, creatorRoleLabel, detailFieldsFor } from "@/lib/constants";
-import { formatRating } from "@/lib/rating";
+import { getRelatedWorks, getWork, getWorkAspectAverages, getWorkRedirect, getWorkScoreDistribution, listCategories } from "@/lib/data/works";
+import { getMyReviewId, listReviews } from "@/lib/data/reviews";
+import { getLibraryItem } from "@/lib/data/library";
+import { getWorkFranchise } from "@/lib/data/franchise";
+import { REVIEW_SORTS, WORK_STATUS_LABELS, creatorRoleLabel, detailFieldsFor, type ReviewSort } from "@/lib/constants";
+import { EXTERNAL_SOURCE_LABELS, type ExternalSource } from "@/lib/external/types";
+import { REVIEW_ASPECTS } from "@/lib/rating";
 import { clampPage, firstParam, formatDate } from "@/lib/utils";
 
 export async function generateMetadata({ params }: PageProps<"/works/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const work = await getWorkDetail(id);
+  const work = await getWork(id);
   if (!work) return { title: "作品が見つかりません" };
-  return { title: work.title, description: work.synopsis?.slice(0, 120) };
+  const description = work.description?.slice(0, 120);
+  // 外部サービスの画像 URL（http(s)）のみ OG 画像に使う
+  const image = work.cover_image_url && /^https?:\/\//.test(work.cover_image_url) ? work.cover_image_url : undefined;
+  return {
+    title: work.title,
+    description,
+    alternates: { canonical: `/works/${work.id}` },
+    openGraph: { type: "article", title: work.title, description, images: image ? [{ url: image, alt: work.title }] : undefined },
+  };
 }
 
-function formatDetailValue(value: unknown, unit?: string, type?: string): string {
+function formatDetailValue(value: unknown, field: ReturnType<typeof detailFieldsFor>[number]): string {
   if (Array.isArray(value)) return value.join("、");
-  if (type === "date" && typeof value === "string") return formatDate(value);
-  return `${String(value)}${unit ? ` ${unit}` : ""}`;
+  if (field.type === "date" && typeof value === "string") return formatDate(value);
+  if (field.type === "select" && field.options) return field.options[String(value)] ?? String(value);
+  return `${String(value)}${field.unit ? ` ${field.unit}` : ""}`;
 }
 
 export default async function WorkDetailPage({ params, searchParams }: PageProps<"/works/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const work = await getWorkDetail(id);
-  if (!work) notFound();
+  const work = await getWork(id);
+  if (!work) {
+    // 重複統合された作品の旧 URL は統合先へ転送する
+    const target = await getWorkRedirect(id);
+    if (target) permanentRedirect(`/works/${target}`);
+    notFound();
+  }
 
   const sortParam = firstParam(sp.sort);
-  const sort = sortParam === "rating_high" || sortParam === "rating_low" ? sortParam : "newest";
+  const sort: ReviewSort = sortParam && sortParam in REVIEW_SORTS ? (sortParam as ReviewSort) : "newest";
   const page = clampPage(firstParam(sp.page));
 
   const user = await getCurrentUser();
-  const [mediaTypes, distribution, reviews, related, myReview, entry] = await Promise.all([
-    getMediaTypes(),
-    getRatingDistribution(work.id),
+  const [categories, distribution, aspects, reviews, related, myReview, library, franchise] = await Promise.all([
+    listCategories(),
+    getWorkScoreDistribution(work.id),
+    getWorkAspectAverages(work.id),
     listReviews({ workId: work.id, sort, page, pageSize: 10, viewerId: user?.id ?? null }),
     getRelatedWorks(work),
-    user ? getMyReviewForWork(work.id, user.id) : null,
-    user ? getLibraryEntry(user.id, work.id) : null,
+    user ? getMyReviewId(user.id, work.id) : null,
+    user ? getLibraryItem(user.id, work.id) : null,
+    getWorkFranchise(work.id),
   ]);
-  const mediaType = mediaTypes.find((m) => m.code === work.media_type);
-  const canEdit = !!user && (user.id === work.created_by || user.profile.role === "admin");
+  const canEdit = !!user && (user.id === work.created_by || user.isAdmin);
+  const reviewHref = myReview ? `/reviews/${myReview.id}/edit` : `/reviews/new?work=${work.id}`;
 
-  const details = work.details as Record<string, unknown>;
-  const detailRows = detailFieldsFor(work.media_type)
-    .filter((f) => details[f.key] != null && details[f.key] !== "" && !(Array.isArray(details[f.key]) && (details[f.key] as unknown[]).length === 0))
-    .map((f) => ({ label: f.label, value: formatDetailValue(details[f.key], f.unit, f.type) }));
-  const externalIds = Object.entries((work.external_ids ?? {}) as Record<string, unknown>);
+  const metadata = (work.metadata ?? {}) as Record<string, unknown>;
+  const detailRows = detailFieldsFor(work.category)
+    .filter((f) => {
+      const v = metadata[f.key];
+      return v != null && v !== "" && !(Array.isArray(v) && v.length === 0);
+    })
+    .map((f) => ({ label: f.label, value: formatDetailValue(metadata[f.key], f) }));
 
   const creatorsByRole = new Map<string, string[]>();
   for (const c of work.creators) creatorsByRole.set(c.role, [...(creatorsByRole.get(c.role) ?? []), c.name]);
 
   return (
     <div className="space-y-10">
-      {/* ヒーロー */}
-      <section className="relative">
+      {work.is_sample && (
+        <p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm text-amber-200">
+          この作品は開発用のサンプルデータ（架空の作品）です。実在の作品ではありません。
+        </p>
+      )}
+      <section>
         <div className="grid gap-6 md:grid-cols-[240px_1fr] lg:gap-10">
           <div className="mx-auto w-44 md:mx-0 md:w-full">
-            <WorkCover title={work.title} mediaType={work.media_type} coverUrl={work.cover_url} size="lg" className="shadow-2xl shadow-primary/10" />
+            <WorkCover title={work.title} category={work.category} coverUrl={work.cover_image_url} size="lg" className="shadow-2xl shadow-primary/10" />
           </div>
           <div className="min-w-0 space-y-5">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <MediaBadge mediaType={work.media_type} />
+                <CategoryBadge category={work.category} />
                 <Badge variant="outline">{WORK_STATUS_LABELS[work.status]}</Badge>
+                {work.is_sample && <SampleBadge />}
+                {work.external_source && <ExternalSourceBadge source={work.external_source} />}
                 {work.release_date && <span className="text-sm text-muted-foreground">{formatDate(work.release_date)}</span>}
               </div>
               <h1 className="text-2xl leading-tight font-bold sm:text-3xl">{work.title}</h1>
+              {work.original_title && <p className="text-sm text-muted-foreground">原題: {work.original_title}</p>}
               {work.aliases.length > 0 && <p className="text-sm text-muted-foreground">{work.aliases.join(" / ")}</p>}
+              {work.genres.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5" aria-label="ジャンル">
+                  {work.genres.map((g) => (
+                    <li key={g.id}>
+                      <Link href={`/explore?genre=${g.slug}`} className="rounded-full border px-2.5 py-0.5 text-xs hover:bg-accent">
+                        {g.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-6">
               <div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-4xl font-bold tabular-nums">{formatRating(work.stats.rating_avg)}</span>
-                  <span className="text-sm text-muted-foreground">/ 5</span>
-                </div>
-                <RatingStars rating={work.stats.rating_avg} size="md" />
+                <p className="text-xs text-muted-foreground">平均評価</p>
+                <ScoreDisplay score={work.stats.score_avg} size="xl" label="平均評価" />
               </div>
               <dl className="flex gap-6 text-sm">
                 <div>
@@ -126,28 +162,35 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
               <LibraryControl
                 workId={work.id}
                 workTitle={work.title}
-                entry={entry}
-                progressUnit={mediaType?.progress_unit ?? null}
+                category={work.category}
+                categories={categories}
+                item={library?.item ?? null}
+                isFavorite={library?.isFavorite ?? false}
+                note={library?.note ?? null}
                 isLoggedIn={!!user}
               />
               <Button asChild variant={myReview ? "outline" : "default"}>
-                <Link href={user ? `/works/${work.id}/review` : `/login?next=/works/${work.id}/review`}>
+                <Link href={user ? reviewHref : `/login?next=${encodeURIComponent(reviewHref)}`}>
                   <Pencil />
-                  {myReview ? "レビューを編集" : "レビューを書く"}
+                  {myReview ? (myReview.status === "draft" ? "下書きを編集" : "レビューを編集") : "レビューを書く"}
                 </Link>
               </Button>
             </div>
 
-            {work.synopsis && <p className="max-w-3xl text-sm leading-relaxed whitespace-pre-wrap text-foreground/85">{work.synopsis}</p>}
+            {work.description && <p className="max-w-3xl text-sm leading-relaxed whitespace-pre-wrap text-foreground/85">{work.description}</p>}
             {work.tags.length > 0 && <TagList tags={work.tags} />}
           </div>
         </div>
       </section>
 
+      <FranchiseSection workId={work.id} franchise={franchise} categories={categories} />
+
       <div className="grid gap-10 xl:grid-cols-[1fr_320px]">
-        {/* レビュー */}
         <section className="min-w-0">
-          <SectionHeader title={`レビュー (${reviews.total})`} action={<ReviewSortSelect value={sort} />} />
+          <SectionHeader
+            title={`レビュー (${reviews.total})`}
+            action={<ParamSelect param="sort" value={sort} defaultValue="newest" options={REVIEW_SORTS} label="レビューの並び替え" />}
+          />
           {reviews.items.length === 0 ? (
             <EmptyState
               icon={<MessageSquareText />}
@@ -155,7 +198,7 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
               description="この作品の最初のレビューを書いてみませんか？"
               action={
                 <Button asChild>
-                  <Link href={user ? `/works/${work.id}/review` : `/login?next=/works/${work.id}/review`}>レビューを書く</Link>
+                  <Link href={user ? reviewHref : `/login?next=${encodeURIComponent(reviewHref)}`}>レビューを書く</Link>
                 </Button>
               }
             />
@@ -175,7 +218,6 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
           />
         </section>
 
-        {/* サイド情報 */}
         <aside className="space-y-6">
           <Card>
             <CardHeader>
@@ -190,7 +232,7 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
                       {names.map((n, i) => (
                         <span key={n}>
                           {i > 0 && "、"}
-                          <Link href={`/works?q=${encodeURIComponent(n)}`} className="hover:text-primary hover:underline">
+                          <Link href={`/explore?creator=${encodeURIComponent(n)}`} className="hover:text-primary hover:underline">
                             {n}
                           </Link>
                         </span>
@@ -206,14 +248,6 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
                 ))}
                 <dt className="text-muted-foreground">公開日</dt>
                 <dd>{formatDate(work.release_date)}</dd>
-                <dt className="text-muted-foreground">状態</dt>
-                <dd>{WORK_STATUS_LABELS[work.status]}</dd>
-                {externalIds.map(([k, v]) => (
-                  <div key={k} className="contents">
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="font-mono text-xs break-all">{String(v)}</dd>
-                  </div>
-                ))}
                 <dt className="text-muted-foreground">登録</dt>
                 <dd className="text-muted-foreground">
                   {formatDate(work.created_at)}
@@ -227,25 +261,81 @@ export default async function WorkDetailPage({ params, searchParams }: PageProps
                   )}
                 </dd>
               </dl>
-              {canEdit && (
-                <div className="mt-4 flex gap-2 border-t pt-4">
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/works/${work.id}/edit`}>
-                      <Pencil />
-                      編集
-                    </Link>
-                  </Button>
-                  <DeleteWorkButton workId={work.id} />
-                </div>
+              {work.external_source && (
+                <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">
+                  作品情報の出典:{" "}
+                  {work.external_url ? (
+                    <a href={work.external_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                      {EXTERNAL_SOURCE_LABELS[work.external_source as ExternalSource] ?? work.external_source}
+                      <ExternalLink className="size-3" />
+                    </a>
+                  ) : (
+                    EXTERNAL_SOURCE_LABELS[work.external_source as ExternalSource]
+                  )}
+                  {work.imported_at && `（${formatDate(work.imported_at)} 取り込み）`}
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={`/works/${work.id}/history`}>
+                    <History />
+                    編集履歴
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={`/works/${work.id}/franchise`}>
+                    <GitFork />
+                    シリーズ・関連作品
+                  </Link>
+                </Button>
+                {canEdit && (
+                  <>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/works/${work.id}/edit`}>
+                        <Pencil />
+                        編集
+                      </Link>
+                    </Button>
+                    <DeleteWorkButton workId={work.id} />
+                  </>
+                )}
+                {user && !canEdit && <ReportButton targetType="work" targetId={work.id} />}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>点数分布</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {work.stats.review_count === 0 ? (
+                <p className="text-sm text-muted-foreground">まだレビューがありません</p>
+              ) : (
+                <ScoreDistributionChart data={distribution} />
               )}
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>評価分布</CardTitle>
+              <CardTitle>項目別評価の平均</CardTitle>
             </CardHeader>
             <CardContent>
-              <RatingDistributionChart data={distribution} />
+              <ul className="space-y-3 text-sm">
+                {REVIEW_ASPECTS.map((a) => {
+                  const row = aspects.find((x) => x.aspect === a.code);
+                  return (
+                    <li key={a.code} className="space-y-1">
+                      <div className="flex justify-between">
+                        <span>{a.name}</span>
+                        <span className="text-muted-foreground tabular-nums">
+                          {row ? `${row.avg.toFixed(1)}（${row.count}件）` : "未評価"}
+                        </span>
+                      </div>
+                      <ScoreBar score={row ? row.avg : null} />
+                    </li>
+                  );
+                })}
+              </ul>
             </CardContent>
           </Card>
         </aside>

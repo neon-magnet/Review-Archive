@@ -1,8 +1,8 @@
 import Link from "next/link";
-import type { ProfileListItem } from "@/lib/data/profiles";
+import type { ProfileSummary } from "@/lib/data/types";
 import { UserAvatar } from "./user-avatar";
 
-export function UserList({ users, action }: { users: ProfileListItem[]; action?: (user: ProfileListItem) => React.ReactNode }) {
+export function UserList({ users, action }: { users: ProfileSummary[]; action?: (user: ProfileSummary) => React.ReactNode }) {
   return (
     <ul className="divide-y rounded-xl border bg-card">
       {users.map((u) => (
@@ -12,7 +12,6 @@ export function UserList({ users, action }: { users: ProfileListItem[]; action?:
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{u.display_name}</p>
               <p className="truncate text-xs text-muted-foreground">@{u.username}</p>
-              {u.bio && <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{u.bio}</p>}
             </div>
           </Link>
           {action?.(u)}

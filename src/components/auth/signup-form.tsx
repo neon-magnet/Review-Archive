@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { FormError, FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { signupSchema, type SignupValues } from "@/lib/validations/auth";
-import { signup } from "@/app/actions/auth";
+import { resendConfirmation, signup } from "@/app/actions/auth";
+import { toast } from "sonner";
 
 export function SignupForm() {
   const [sent, setSent] = useState(false);
@@ -17,6 +18,7 @@ export function SignupForm() {
     register,
     handleSubmit,
     setError,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<SignupValues>({
     resolver: zodResolver(signupSchema),
@@ -40,6 +42,7 @@ export function SignupForm() {
         <MailCheck className="size-10 text-primary" />
         <p className="font-medium">確認メールを送信しました</p>
         <p className="text-sm text-muted-foreground">メール内のリンクを開いて登録を完了してください。</p>
+        <ResendConfirmation email={getValues("email")} />
       </div>
     );
   }
@@ -80,5 +83,25 @@ export function SignupForm() {
         </Link>
       </p>
     </form>
+  );
+}
+
+function ResendConfirmation({ email }: { email: string }) {
+  const [pending, setPending] = useState(false);
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      disabled={pending}
+      onClick={async () => {
+        setPending(true);
+        const res = await resendConfirmation({ email });
+        setPending(false);
+        if (res.ok) toast.success("確認メールを再送信しました");
+        else toast.error(res.error);
+      }}
+    >
+      確認メールが届かない場合は再送信
+    </Button>
   );
 }

@@ -1,178 +1,149 @@
 import { describe, expect, it } from "vitest";
-import {
-  detailsToForm,
-  formatExternalIds,
-  isValidDate,
-  normalizeDetails,
-  parseExternalIds,
-  toSaveWorkPayload,
-  workFormSchema,
-  type WorkFormValues,
-} from "@/lib/validations/work";
-import { commentFormSchema, reviewFormSchema } from "@/lib/validations/review";
-import { libraryFormSchema, toLibraryRow } from "@/lib/validations/library";
+import { detailsToForm, isValidDate, normalizeDetails, toSaveWorkPayload, workFormSchema, type WorkFormValues } from "@/lib/validations/work";
+import { emptyAspectScores, reviewFormSchema, toSaveReviewPayload, type ReviewFormValues } from "@/lib/validations/review";
+import { libraryFormSchema, toLibraryRow, type LibraryFormValues } from "@/lib/validations/library";
 import { signupSchema } from "@/lib/validations/auth";
 import { profileFormSchema } from "@/lib/validations/profile";
 
-const baseWork: WorkFormValues = {
-  media_type: "manga",
-  title: "  テスト作品  ",
-  aliases: "Test Work, テスト",
-  synopsis: "あらすじ",
-  cover_url: "",
-  release_date: "2024-02-29",
-  status: "ongoing",
-  tags: "SF, ファンタジー, sf",
-  creators: [
-    { name: "山田太郎", role: "author" },
-    { name: "  ", role: "artist" },
-  ],
-  details: { publisher: "架空書房", volumes: "12", magazine: "" },
-  external_ids: "anilist: 123\nMAL = 456",
-};
+const work = (over: Partial<WorkFormValues> = {}): WorkFormValues => ({
+  category: "novel",
+  title: "テスト作品",
+  original_title: "",
+  aliases: "",
+  description: "",
+  cover_image_url: "",
+  release_date: "",
+  status: "unknown",
+  tags: "",
+  genre_ids: [],
+  creators: [],
+  details: {},
+  ...over,
+});
 
 describe("workFormSchema", () => {
-  it("正しい入力を受け付ける", () => {
-    expect(workFormSchema.safeParse(baseWork).success).toBe(true);
+  it("最小の入力で通る", () => {
+    expect(workFormSchema.safeParse(work()).success).toBe(true);
   });
-
-  it("タイトル必須", () => {
-    const r = workFormSchema.safeParse({ ...baseWork, title: "   " });
-    expect(r.success).toBe(false);
-    expect(r.error?.issues[0].path).toEqual(["title"]);
+  it("タイトル必須・URL と日付の形式を検証", () => {
+    expect(workFormSchema.safeParse(work({ title: "  " })).success).toBe(false);
+    expect(workFormSchema.safeParse(work({ cover_image_url: "javascript:alert(1)" })).success).toBe(false);
+    expect(workFormSchema.safeParse(work({ release_date: "2026-02-30" })).success).toBe(false);
+    expect(workFormSchema.safeParse(work({ release_date: "2026-02-28" })).success).toBe(true);
   });
-
-  it("ジャンル固有の数値項目を検証する", () => {
-    const r = workFormSchema.safeParse({ ...baseWork, details: { volumes: "1.5" } });
-    expect(r.success).toBe(false);
-    expect(r.error?.issues.some((i) => i.path.join(".") === "details.volumes")).toBe(true);
+  it("カテゴリ固有項目の型を検証（数値・選択肢）", () => {
+    expect(workFormSchema.safeParse(work({ details: { pages: "abc" } })).success).toBe(false);
+    expect(workFormSchema.safeParse(work({ details: { pages: "320" } })).success).toBe(true);
+    expect(workFormSchema.safeParse(work({ category: "manga", details: { serialization: "nope" } })).success).toBe(false);
+    expect(workFormSchema.safeParse(work({ category: "manga", details: { serialization: "ongoing" } })).success).toBe(true);
   });
-
-  it("ジャンル固有の日付項目を検証する", () => {
-    const r = workFormSchema.safeParse({ ...baseWork, media_type: "anime", details: { aired_to: "2024-13-01" } });
-    expect(r.success).toBe(false);
-  });
-
-  it("タグは15個まで", () => {
-    const tags = Array.from({ length: 16 }, (_, i) => `tag${i}`).join(",");
-    expect(workFormSchema.safeParse({ ...baseWork, tags }).success).toBe(false);
-  });
-
-  it("カバー URL は http(s) のみ", () => {
-    expect(workFormSchema.safeParse({ ...baseWork, cover_url: "javascript:alert(1)" }).success).toBe(false);
-    expect(workFormSchema.safeParse({ ...baseWork, cover_url: "https://example.com/a.jpg" }).success).toBe(true);
-  });
-
-  it("外部 ID の形式を検証する", () => {
-    expect(workFormSchema.safeParse({ ...baseWork, external_ids: "invalid line" }).success).toBe(false);
+  it("タグは 15 個まで", () => {
+    const tags = Array.from({ length: 16 }, (_, i) => `t${i}`).join(",");
+    expect(workFormSchema.safeParse(work({ tags })).success).toBe(false);
   });
 });
 
 describe("toSaveWorkPayload", () => {
-  it("フォーム値を RPC 引数に正規化する", () => {
-    const payload = toSaveWorkPayload(workFormSchema.parse(baseWork));
-    expect(payload.work.title).toBe("テスト作品");
-    expect(payload.work.aliases).toEqual(["Test Work", "テスト"]);
-    expect(payload.work.details).toEqual({ publisher: "架空書房", volumes: 12 });
-    expect(payload.work.external_ids).toEqual({ anilist: "123", mal: "456" });
-    expect(payload.tags).toEqual(["SF", "ファンタジー"]);
-    expect(payload.creators).toEqual([{ name: "山田太郎", role: "author" }]);
+  it("別名・タグを配列に、空の制作者を除外、固有項目を型変換", () => {
+    const p = toSaveWorkPayload(
+      work({
+        category: "game",
+        aliases: "A, B",
+        tags: "RPG、名作",
+        creators: [{ name: " 開発会社 ", role: "developer" }, { name: "", role: "publisher" }],
+        details: { platforms: "Switch, PC", play_time: "40", players: "" },
+      }),
+    );
+    expect(p.work.aliases).toEqual(["A", "B"]);
+    expect(p.tags).toEqual(["RPG", "名作"]);
+    expect(p.creators).toEqual([{ name: "開発会社", role: "developer" }]);
+    expect(p.work.metadata).toEqual({ platforms: ["Switch", "PC"], play_time: 40 });
   });
-});
-
-describe("details の相互変換", () => {
-  it("normalizeDetails → detailsToForm で元に戻る", () => {
-    const form = { platforms: "PC, PS5", play_time: "40", game_genre: "RPG" };
-    const json = normalizeDetails("game", form);
-    expect(json).toEqual({ platforms: ["PC", "PS5"], play_time: 40, game_genre: "RPG" });
-    expect(detailsToForm("game", json)).toEqual(form);
+  it("normalizeDetails と detailsToForm は往復できる", () => {
+    const meta = normalizeDetails("novel", { pages: "100", publisher: "出版社" });
+    expect(detailsToForm("novel", meta)).toEqual({ pages: "100", publisher: "出版社" });
   });
-  it("定義されていないジャンルの項目は捨てる", () => {
-    expect(normalizeDetails("movie", { volumes: "3" })).toEqual({});
-    expect(normalizeDetails("unknown_type", { a: "b" })).toEqual({});
-  });
-});
-
-describe("external ids", () => {
-  it("parse / format", () => {
-    expect(parseExternalIds("tmdb: 1\n\n imdb : tt0001 ")).toEqual({ tmdb: "1", imdb: "tt0001" });
-    expect(formatExternalIds({ tmdb: "1" })).toBe("tmdb: 1");
-  });
-});
-
-describe("isValidDate", () => {
-  it("存在しない日付を弾く", () => {
+  it("isValidDate", () => {
     expect(isValidDate("2024-02-29")).toBe(true);
     expect(isValidDate("2023-02-29")).toBe(false);
     expect(isValidDate("2024/01/01")).toBe(false);
   });
 });
 
+const review = (over: Partial<ReviewFormValues> = {}): ReviewFormValues => ({
+  overall_score: 8,
+  scores: emptyAspectScores(),
+  title: "",
+  body: "面白かった",
+  is_spoiler: false,
+  tags: "",
+  status: "published",
+  ...over,
+});
+
 describe("reviewFormSchema", () => {
-  it("評価は1〜10の整数", () => {
-    const ok = { rating: 7, title: "", body: "良かった", has_spoilers: false };
-    expect(reviewFormSchema.safeParse(ok).success).toBe(true);
-    expect(reviewFormSchema.safeParse({ ...ok, rating: 0 }).success).toBe(false);
-    expect(reviewFormSchema.safeParse({ ...ok, rating: 11 }).success).toBe(false);
-    expect(reviewFormSchema.safeParse({ ...ok, rating: 7.5 }).success).toBe(false);
+  it("公開時は総合評価が必須、下書きは未評価でも保存できる", () => {
+    expect(reviewFormSchema.safeParse(review({ overall_score: null })).success).toBe(false);
+    expect(reviewFormSchema.safeParse(review({ overall_score: null, status: "draft", body: "" })).success).toBe(true);
   });
-  it("本文は10000文字まで", () => {
-    expect(reviewFormSchema.safeParse({ rating: 5, title: "", body: "a".repeat(10001), has_spoilers: false }).success).toBe(false);
+  it("0 点は有効、範囲外・小数は無効", () => {
+    expect(reviewFormSchema.safeParse(review({ overall_score: 0 })).success).toBe(true);
+    expect(reviewFormSchema.safeParse(review({ overall_score: 11 })).success).toBe(false);
+    expect(reviewFormSchema.safeParse(review({ overall_score: 7.5 })).success).toBe(false);
+  });
+  it("項目別評価は null（未評価）を許可し、送信時は除外する", () => {
+    const v = review({ scores: { ...emptyAspectScores(), story: 9, sound: 0 } });
+    expect(reviewFormSchema.safeParse(v).success).toBe(true);
+    expect(toSaveReviewPayload(v).p_scores).toEqual({ story: 9, sound: 0 });
+  });
+  it("タグは 10 個まで", () => {
+    expect(reviewFormSchema.safeParse(review({ tags: Array.from({ length: 11 }, (_, i) => `t${i}`).join(",") })).success).toBe(false);
   });
 });
 
-describe("commentFormSchema", () => {
-  it("空白のみは不可", () => {
-    expect(commentFormSchema.safeParse({ body: "   " }).success).toBe(false);
-  });
+const lib = (over: Partial<LibraryFormValues> = {}): LibraryFormValues => ({
+  status: "in_progress",
+  started_at: "",
+  completed_at: "",
+  consumption_count: "",
+  progress_percent: "",
+  progress_current: "",
+  progress_total: "",
+  clear_status: "",
+  personal_note: "",
+  is_favorite: false,
+  ...over,
 });
 
 describe("libraryFormSchema", () => {
-  const base = { status: "in_progress" as const, progress: "3", is_favorite: true, started_on: "2024-01-01", finished_on: "", note: "" };
-  it("正しい入力を行データに変換する", () => {
-    const parsed = libraryFormSchema.parse(base);
-    expect(toLibraryRow(parsed)).toEqual({
-      status: "in_progress",
-      progress: 3,
-      is_favorite: true,
-      started_on: "2024-01-01",
-      finished_on: null,
-      note: null,
-    });
-  });
   it("完了日は開始日以降", () => {
-    const r = libraryFormSchema.safeParse({ ...base, finished_on: "2023-12-31" });
-    expect(r.success).toBe(false);
-    expect(r.error?.issues[0].path).toEqual(["finished_on"]);
+    expect(libraryFormSchema.safeParse(lib({ started_at: "2026-05-01", completed_at: "2026-04-01" })).success).toBe(false);
+    expect(libraryFormSchema.safeParse(lib({ started_at: "2026-05-01", completed_at: "2026-05-01" })).success).toBe(true);
   });
-  it("不正なステータス・進捗を弾く", () => {
-    expect(libraryFormSchema.safeParse({ ...base, status: "watching" }).success).toBe(false);
-    expect(libraryFormSchema.safeParse({ ...base, progress: "-1" }).success).toBe(false);
+  it("進捗は 0〜100% / 現在値は全体以下", () => {
+    expect(libraryFormSchema.safeParse(lib({ progress_percent: "101" })).success).toBe(false);
+    expect(libraryFormSchema.safeParse(lib({ progress_current: "13", progress_total: "12" })).success).toBe(false);
+    expect(libraryFormSchema.safeParse(lib({ progress_current: "12", progress_total: "12" })).success).toBe(true);
+  });
+  it("toLibraryRow は空欄を null に変換する", () => {
+    const row = toLibraryRow(lib({ progress_current: "3", clear_status: "cleared" }));
+    expect(row.progress_current).toBe(3);
+    expect(row.progress_total).toBeNull();
+    expect(row.consumption_count).toBe(0);
+    expect(row.progress_detail).toEqual({ clear_status: "cleared" });
   });
 });
 
-describe("signupSchema", () => {
-  const base = { email: "a@example.com", username: "new_user", display_name: "新規", password: "password123", password_confirm: "password123" };
-  it("正しい入力", () => {
-    expect(signupSchema.safeParse(base).success).toBe(true);
-  });
-  it("パスワード不一致", () => {
-    const r = signupSchema.safeParse({ ...base, password_confirm: "different" });
-    expect(r.success).toBe(false);
-    expect(r.error?.issues[0].path).toEqual(["password_confirm"]);
+describe("auth / profile", () => {
+  it("パスワード確認の一致", () => {
+    const base = { email: "a@example.com", username: "user_1", display_name: "A", password: "password123" };
+    expect(signupSchema.safeParse({ ...base, password_confirm: "password123" }).success).toBe(true);
+    expect(signupSchema.safeParse({ ...base, password_confirm: "different" }).success).toBe(false);
   });
   it("ユーザー名の形式", () => {
-    expect(signupSchema.safeParse({ ...base, username: "ab" }).success).toBe(false);
-    expect(signupSchema.safeParse({ ...base, username: "日本語" }).success).toBe(false);
-    // 大文字は小文字に正規化される
-    expect(signupSchema.parse({ ...base, username: "New_User" }).username).toBe("new_user");
-  });
-});
-
-describe("profileFormSchema", () => {
-  it("Web サイトは http(s) のみ", () => {
-    const base = { username: "demo", display_name: "デモ", bio: "", website: "", avatar_url: "", is_library_public: true };
-    expect(profileFormSchema.safeParse(base).success).toBe(true);
-    expect(profileFormSchema.safeParse({ ...base, website: "ftp://x" }).success).toBe(false);
+    const base = { display_name: "A", bio: "", website: "", avatar_url: "", is_public: true };
+    expect(profileFormSchema.safeParse({ ...base, username: "ok_name" }).success).toBe(true);
+    expect(profileFormSchema.safeParse({ ...base, username: "ng-name" }).success).toBe(false);
+    expect(profileFormSchema.safeParse({ ...base, username: "ok_name", website: "ftp://x" }).success).toBe(false);
   });
 });

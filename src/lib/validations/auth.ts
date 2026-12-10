@@ -20,3 +20,19 @@ export const signupSchema = z
     message: "パスワードが一致しません",
   });
 export type SignupValues = z.infer<typeof signupSchema>;
+
+export const forgotPasswordSchema = z.object({
+  email: z.email("メールアドレスの形式が正しくありません"),
+});
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    password: z.string().min(8, "8文字以上で入力してください").max(72, "72文字以内で入力してください"),
+    password_confirm: z.string(),
+  })
+  .refine((v) => v.password === v.password_confirm, {
+    path: ["password_confirm"],
+    message: "パスワードが一致しません",
+  });
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;

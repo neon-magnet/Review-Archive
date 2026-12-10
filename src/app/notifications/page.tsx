@@ -1,58 +1,89 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Bell, Heart, MessageCircle, UserPlus } from "lucide-react";
+import { Bell, Heart, Megaphone, MessageCircle, Reply, UserPlus } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
-import { MarkReadOnView } from "@/components/layout/mark-read-on-view";
+import { TabLinks } from "@/components/layout/tab-links";
+import { MarkAllReadButton, NotificationLink } from "@/components/layout/notification-actions";
 import { UserAvatar } from "@/components/users/user-avatar";
 import { requireUser } from "@/lib/data/auth";
-import { listNotifications } from "@/lib/data/notifications";
+import { countUnreadNotifications, listNotifications } from "@/lib/data/notifications";
 import type { NotificationWithMeta } from "@/lib/data/types";
-import { cn, formatRelativeTime } from "@/lib/utils";
+import { firstParam, formatRelativeTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "通知" };
 
-function describe(n: NotificationWithMeta): { icon: React.ReactNode; text: React.ReactNode; href: string } {
-  const name = <span className="font-semibold">{n.actor.display_name}</span>;
+function describe(n: NotificationWithMeta): { icon: React.ReactNode; text: React.ReactNode; href: string | null } {
+  const name = <span className="font-semibold">{n.actor?.display_name ?? "退会したユーザー"}</span>;
   const workTitle = n.review?.work?.title ?? "作品";
+  const reviewHref = n.review ? `/reviews/${n.review.id}` : null;
   switch (n.type) {
     case "follow":
-      return { icon: <UserPlus className="size-4 text-sky-400" />, text: <>{name} さんにフォローされました</>, href: `/users/${n.actor.username}` };
+      return { icon: <UserPlus className="size-4 text-sky-400" />, text: <>{name} さんにフォローされました</>, href: n.actor ? `/users/${n.actor.username}` : null };
     case "review_like":
-      return {
-        icon: <Heart className="size-4 fill-rose-400 text-rose-400" />,
-        text: <>{name} さんが「{workTitle}」のレビューにいいねしました</>,
-        href: `/reviews/${n.review_id}`,
-      };
+      return { icon: <Heart className="size-4 fill-rose-400 text-rose-400" />, text: <>{name} さんが「{workTitle}」のレビューにいいねしました</>, href: reviewHref };
     case "review_comment":
       return {
         icon: <MessageCircle className="size-4 text-emerald-400" />,
         text: <>{name} さんが「{workTitle}」のレビューにコメントしました</>,
-        href: `/reviews/${n.review_id}#comments`,
+        href: reviewHref && `${reviewHref}#comments`,
+      };
+    case "comment_reply":
+      return {
+        icon: <Reply className="size-4 text-violet-400" />,
+        text: <>{name} さんがあなたのコメントに返信しました（「{workTitle}」）</>,
+        href: reviewHref && `${reviewHref}#comments`,
+      };
+    case "system":
+      return {
+        icon: <Megaphone className="size-4 text-amber-400" />,
+        text: (
+          <>
+            <span className="font-semibold">{n.title ?? "運営からのお知らせ"}</span>
+            {n.body && <span className="mt-1 block whitespace-pre-wrap text-muted-foreground">{n.body}</span>}
+          </>
+        ),
+        href: n.link && n.link.startsWith("/") ? n.link : null,
       };
   }
 }
 
-export default async function NotificationsPage() {
+export default async function NotificationsPage({ searchParams }: PageProps<"/notifications">) {
   const user = await requireUser("/notifications");
-  const notifications = await listNotifications(user.id);
-  const hasUnread = notifications.some((n) => !n.is_read);
+  const unreadOnly = firstParam((await searchParams).filter) === "unread";
+  const [notifications, unread] = await Promise.all([listNotifications(user.id, 100, unreadOnly), countUnreadNotifications(user.id)]);
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="通知" />
-      <MarkReadOnView hasUnread={hasUnread} />
+      <PageHeader title="通知" actions={<MarkAllReadButton disabled={unread === 0} />} />
+      <TabLinks
+        label="通知の絞り込み"
+        className="mb-4"
+        items={[
+          { href: "/notifications", label: "すべて", active: !unreadOnly },
+          { href: "/notifications?filter=unread", label: "未読", active: unreadOnly, count: unread },
+        ]}
+      />
       {notifications.length === 0 ? (
-        <EmptyState icon={<Bell />} title="通知はありません" description="フォロー・いいね・コメントがあるとここに表示されます。" />
+        <EmptyState
+          icon={<Bell />}
+          title={unreadOnly ? "未読の通知はありません" : "通知はありません"}
+          description="フォロー・いいね・コメント・返信・運営からのお知らせがここに表示されます。"
+        />
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {notifications.map((n) => {
             const d = describe(n);
             return (
               <li key={n.id} data-testid="notification">
-                <Link href={d.href} className={cn("flex gap-3 p-4 hover:bg-accent/40", !n.is_read && "bg-primary/5")}>
+                <NotificationLink id={n.id} href={d.href} unread={!n.read_at}>
                   <div className="relative shrink-0">
-                    <UserAvatar user={n.actor} className="size-10" />
+                    {n.actor ? (
+                      <UserAvatar user={n.actor} className="size-10" />
+                    ) : (
+                      <span className="flex size-10 items-center justify-center rounded-full bg-muted">
+                        <Megaphone className="size-4" />
+                      </span>
+                    )}
                     <span className="absolute -right-1 -bottom-1 rounded-full bg-card p-0.5">{d.icon}</span>
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
@@ -62,8 +93,7 @@ export default async function NotificationsPage() {
                       {formatRelativeTime(n.created_at)}
                     </time>
                   </div>
-                  {!n.is_read && <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-label="未読" />}
-                </Link>
+                </NotificationLink>
               </li>
             );
           })}

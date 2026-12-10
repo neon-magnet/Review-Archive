@@ -32,12 +32,17 @@ export function LoginForm({ next, initialError }: { next?: string; initialError?
       <FormField id="password" label="パスワード" error={errors.password?.message}>
         <Input id="password" type="password" autoComplete="current-password" aria-invalid={!!errors.password} {...register("password")} />
       </FormField>
+      <div className="text-right text-xs">
+        <Link href="/forgot-password" className="text-muted-foreground hover:text-foreground hover:underline">
+          パスワードをお忘れの方
+        </Link>
+      </div>
       <Button type="submit" className="w-full" disabled={isSubmitting}>
         {isSubmitting ? "ログイン中…" : "ログイン"}
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         アカウントをお持ちでない方は{" "}
-        <Link href="/signup" className="text-primary hover:underline">
+        <Link href="/register" className="text-primary hover:underline">
           新規登録
         </Link>
       </p>

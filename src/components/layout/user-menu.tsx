@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, Library, LogOut, Settings, User } from "lucide-react";
+import { BarChart3, Library, LogOut, Rss, Settings, ShieldCheck, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,13 @@ import {
 import { UserAvatar } from "@/components/users/user-avatar";
 import { signOut } from "@/app/actions/auth";
 
-export function UserMenu({ profile }: { profile: { username: string; display_name: string; avatar_url: string | null } }) {
+export function UserMenu({
+  profile,
+  isAdmin = false,
+}: {
+  profile: { username: string; display_name: string; avatar_url: string | null };
+  isAdmin?: boolean;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -41,11 +47,25 @@ export function UserMenu({ profile }: { profile: { username: string; display_nam
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href="/stats">
+          <Link href="/statistics">
             <BarChart3 />
             統計・分析
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/feed">
+            <Rss />
+            フィード
+          </Link>
+        </DropdownMenuItem>
+        {isAdmin && (
+          <DropdownMenuItem asChild>
+            <Link href="/admin">
+              <ShieldCheck />
+              管理画面
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link href="/settings">
             <Settings />
